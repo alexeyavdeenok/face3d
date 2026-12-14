@@ -1,0 +1,5 @@
+module components
+PhotoDropZone 1.0 PhotoDropZone.qml
+SettingTile 1.0 SettingTile.qml
+SettingsPanel 1.0 SettingsPanel.qml
+ActButton 1.0 ActButton.qml

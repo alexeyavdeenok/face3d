@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -13,16 +12,10 @@ app = QGuiApplication(sys.argv)
 
 engine = QQmlApplicationEngine()
 
-qml_path = (
-    Path(__file__).parent
-    / "src"
-    / "face3d"
-    / "ui"
-    / "qml"
-    / "playground"
-    / "Playground.qml"
-)
+qml_root = Path(__file__).parent / "src" / "face3d" / "ui" / "qml"
+engine.addImportPath(str(qml_root))
 
+qml_path = qml_root / "playground" / "Playground.qml"
 engine.load(qml_path.as_uri())
 
 if not engine.rootObjects():
