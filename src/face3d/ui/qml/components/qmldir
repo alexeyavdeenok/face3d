@@ -3,3 +3,11 @@ PhotoDropZone 1.0 PhotoDropZone.qml
 SettingTile 1.0 SettingTile.qml
 SettingsPanel 1.0 SettingsPanel.qml
 ActButton 1.0 ActButton.qml
+UploadedPhotoCard 1.0 UploadedPhotoCard.qml
+UploadedPhotosSection 1.0 UploadedPhotosSection.qml
+ReconstructionResultCard 1.0 ReconstructionResultCard.qml
+HistoryTable 1.0 HistoryTable.qml
+HistoryFilterBar 1.0 HistoryFilterBar.qml
+HistoryPreviewPanel 1.0 HistoryPreviewPanel.qml
+PhotoActionToolbar 1.0 PhotoActionToolbar.qml
+PhotoLightboxOverlay 1.0 PhotoLightboxOverlay.qml

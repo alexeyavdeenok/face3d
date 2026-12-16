@@ -13,15 +13,19 @@ Item {
     property alias buttonText: selectButton.text
     property alias fileMode: fileDialog.fileMode
     property string selectedFile: ""
-    property real minDropHeight: 220
+    property real minDropHeight: 110
+    property real preferredDropHeight: 280
+    property real rowLayoutBreakpoint: 250
     property int cornerRadius: 16
 
     signal fileSelected(url fileUrl)
     signal filesSelected(var fileUrls)
     signal cleared()
 
+    readonly property bool useRowLayout: dropContainer.height < root.rowLayoutBreakpoint
+
     implicitWidth: 400
-    implicitHeight: titleLabel.implicitHeight + 10 + Math.max(minDropHeight, 260)
+    implicitHeight: titleLabel.implicitHeight + 10 + Math.max(root.minDropHeight, root.preferredDropHeight)
 
     function setPhoto(urlOrPath) {
         if (!urlOrPath)
@@ -82,6 +86,8 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: root.minDropHeight
+            Layout.preferredHeight: root.preferredDropHeight
+            clip: true
 
             radius: root.cornerRadius
             color: dropArea.containsDrag
@@ -170,12 +176,79 @@ Item {
                 }
             }
 
+            // Режим «в линию» при высоте dropContainer < 250 px
+            RowLayout {
+                anchors.centerIn: parent
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
+                width: Math.min(parent.width - 40, 520)
+                spacing: 12
+                visible: root.selectedFile.length === 0 && root.useRowLayout
+                z: 4
+
+                Text {
+                    text: dropArea.containsDrag ? "Отпустите, чтобы загрузить" : "Перетащите фото сюда  или"
+                    color: Colors.black
+                    font.pixelSize: 13
+                    font.weight: Font.Normal
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+
+                Button {
+                    id: rowSelectButton
+                    text: selectButton.text
+                    Layout.preferredWidth: 146
+                    Layout.preferredHeight: 40
+
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+
+                    background: Rectangle {
+                        radius: 12
+                        color: rowSelectButton.down
+                               ? Qt.darker(Colors.primary, 1.12)
+                               : (rowSelectButton.hovered
+                                  ? Qt.lighter(Colors.primary, 1.06)
+                                  : Colors.primary)
+
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            shadowEnabled: true
+                            shadowColor: Colors.shadow
+                            shadowHorizontalOffset: 0
+                            shadowVerticalOffset: 3
+                            shadowBlur: 0.25
+                            shadowOpacity: 1.0
+                        }
+
+                        Behavior on color {
+                            ColorAnimation { duration: 110 }
+                        }
+                    }
+
+                    contentItem: Text {
+                        text: rowSelectButton.text
+                        color: Colors.secondary
+                        font: rowSelectButton.font
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+
+                    onClicked: fileDialog.open()
+                }
+            }
+
+            // Режим «в столбик» при высоте dropContainer >= 250 px
             ColumnLayout {
                 anchors.centerIn: parent
                 anchors.margins: 16
                 width: Math.min(parent.width - 32, 340)
                 spacing: 10
-                visible: root.selectedFile.length === 0
+                visible: root.selectedFile.length === 0 && !root.useRowLayout
                 z: 4
 
                 Text {

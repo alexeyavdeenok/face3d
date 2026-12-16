@@ -9,13 +9,60 @@ ApplicationWindow {
     id: window
 
     visible: true
-    width: 960
-    height: 750
-    minimumWidth: 640
-    minimumHeight: 520
+    width: 1160
+    height: 860
+    minimumWidth: 780
+    minimumHeight: 620
     title: "Face3D — Photo & Settings Playground"
 
     color: Colors.white
+
+    // Список загруженных фото (0 -> секция скрыта, >= 1 -> видны карточки)
+    property var uploadedPhotos: []
+    property int selectedPhotoIndex: 0
+    property url lightboxImageUrl: ""
+
+    // Режим блока результата: "" | "success" | "error"
+    property string resultStatus: ""
+
+    // Гап между блоком загруженных фото и нижним компонентом
+    readonly property int photoToBottomGap: 14
+
+    readonly property url samplePhotoUrl: Qt.resolvedUrl("../assets/test_photo.jpg")
+
+    function addUploadedPhoto(fileUrl) {
+        if (!fileUrl || fileUrl.toString().length === 0) {
+            return
+        }
+        var current = window.uploadedPhotos.slice()
+        var existingIndex = current.indexOf(fileUrl.toString())
+        if (existingIndex === -1) {
+            existingIndex = current.indexOf(fileUrl)
+        }
+        if (existingIndex === -1) {
+            current.push(fileUrl)
+            window.uploadedPhotos = current
+            window.selectedPhotoIndex = current.length - 1
+        } else {
+            window.selectedPhotoIndex = existingIndex
+        }
+    }
+
+    function removeUploadedPhoto(targetUrl) {
+        if (!targetUrl) {
+            return
+        }
+        var next = []
+        for (var i = 0; i < window.uploadedPhotos.length; i++) {
+            if (String(window.uploadedPhotos[i]) !== String(targetUrl)) {
+                next.push(window.uploadedPhotos[i])
+            }
+        }
+        window.uploadedPhotos = next
+        if (window.selectedPhotoIndex >= window.uploadedPhotos.length) {
+            window.selectedPhotoIndex = Math.max(0, window.uploadedPhotos.length - 1)
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -24,7 +71,7 @@ ApplicationWindow {
 
         SettingsPanel {
             id: settingsPanel
-            Layout.preferredWidth: Math.max(240, Math.min(320, window.width * 0.3))
+            Layout.preferredWidth: Math.max(250, Math.min(320, window.width * 0.27))
             Layout.fillHeight: true
 
             items: [
@@ -33,36 +80,143 @@ ApplicationWindow {
                 { key: "mode", title: "Настройка", variant: "combo", options: ["Режим 1", "Режим 2", "Режим 3"], selectedIndex: 0 },
                 { key: "smooth", title: "Настройка", variant: "switch", checked: false }
             ]
-
-            onSettingChanged: function(key, value) {
-                statusLabel.text = "Настройка [" + key + "] = " + value
-            }
         }
 
         ColumnLayout {
             id: rightColumn
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.alignment: Qt.AlignTop
             spacing: 14
 
-            PhotoDropZone {
-                id: photoDropZone
+            Flow {
+                id: modeSwitcherFlow
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: 240
+                spacing: 8
 
-                onFileSelected: function(fileUrl) {
-                    statusLabel.text = "Выбрано: " + fileUrl
+                Button {
+                    text: "0 фото"
+                    onClicked: {
+                        window.uploadedPhotos = []
+                        window.selectedPhotoIndex = 0
+                        window.lightboxImageUrl = ""
+                        photoDropZone.clearPhoto()
+                    }
                 }
 
-                onCleared: {
-                    statusLabel.text = "Файл не выбран"
+                Button {
+                    text: "1 фото"
+                    onClicked: {
+                        window.uploadedPhotos = [window.samplePhotoUrl]
+                        window.selectedPhotoIndex = 0
+                    }
+                }
+
+                Button {
+                    text: "3 фото"
+                    onClicked: {
+                        window.uploadedPhotos = [
+                            window.samplePhotoUrl,
+                            window.samplePhotoUrl,
+                            window.samplePhotoUrl
+                        ]
+                        window.selectedPhotoIndex = 0
+                    }
+                }
+
+                Button {
+                    text: "Без результата"
+                    onClicked: {
+                        window.resultStatus = ""
+                    }
+                }
+
+                Button {
+                    text: "Успех"
+                    onClicked: {
+                        if (window.uploadedPhotos.length === 0) {
+                            window.uploadedPhotos = [window.samplePhotoUrl, window.samplePhotoUrl]
+                            window.selectedPhotoIndex = 0
+                        }
+                        window.resultStatus = "success"
+                    }
+                }
+
+                Button {
+                    text: "Ошибка"
+                    onClicked: {
+                        if (window.uploadedPhotos.length === 0) {
+                            window.uploadedPhotos = [window.samplePhotoUrl, window.samplePhotoUrl]
+                            window.selectedPhotoIndex = 0
+                        }
+                        window.resultStatus = "error"
+                    }
+                }
+            }
+
+            // Заполняет всё оставшееся пространство вверх до панели кнопок режимов
+            PhotoDropZone {
+                id: photoDropZone
+                clip: true
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 104
+                preferredDropHeight: Math.max(104, height - 28)
+                rowLayoutBreakpoint: 250
+
+                onFileSelected: function(fileUrl) {
+                    window.addUploadedPhoto(fileUrl)
+                }
+            }
+
+            // Привязан к нижнему компоненту через photoToBottomGap
+            UploadedPhotosSection {
+                id: uploadedPhotosSection
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: visible ? implicitHeight : 0
+                Layout.bottomMargin: visible ? window.photoToBottomGap : 0
+                title: "Загруженные фото"
+                photoUrls: window.uploadedPhotos
+                selectedIndex: window.selectedPhotoIndex
+                cardAspectRatio: 4.0 / 3.0
+                minCardWidth: 150
+                maxCardWidth: 210
+
+                onPhotoClicked: function(index, fileUrl) {
+                    window.selectedPhotoIndex = index
+                    window.lightboxImageUrl = fileUrl
+                }
+            }
+
+            ReconstructionResultCard {
+                id: resultCard
+                visible: window.resultStatus.length > 0
+                status: window.resultStatus.length > 0 ? window.resultStatus : "success"
+                infoText: window.resultStatus === "error"
+                          ? "Не удалось завершить реконструкцию. Проверьте входные фото или параметры."
+                          : "Сопутствующая текстовая информация"
+
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+                Layout.preferredHeight: visible ? implicitHeight : 0
+
+                onDeleteClicked: {
+                    window.resultStatus = ""
+                }
+                onGenerateClicked: {
+                    window.resultStatus = "success"
+                }
+                onRetryClicked: {
+                    window.resultStatus = "success"
                 }
             }
 
             RowLayout {
                 id: actionsRow
+                visible: window.resultStatus.length === 0
                 Layout.fillWidth: true
+                Layout.preferredHeight: visible ? implicitHeight : 0
                 spacing: 16
 
                 Item {
@@ -74,12 +228,8 @@ ApplicationWindow {
                     text: "История"
                     variant: "secondary"
                     iconText: "↻"
-                    Layout.preferredWidth: Math.max(120, Math.min(180, rightColumn.width * 0.25))
+                    Layout.preferredWidth: Math.max(130, Math.min(190, rightColumn.width * 0.22))
                     Layout.preferredHeight: 56
-
-                    onClicked: {
-                        statusLabel.text = "Нажата кнопка: История"
-                    }
                 }
 
                 ActButton {
@@ -88,23 +238,29 @@ ApplicationWindow {
                     variant: "primary"
                     iconText: "▶"
                     iconOnRight: true
-                    enabled: true
-                    Layout.preferredWidth: Math.max(150, Math.min(220, rightColumn.width * 0.3))
+                    enabled: window.uploadedPhotos.length > 0
+                    Layout.preferredWidth: Math.max(160, Math.min(230, rightColumn.width * 0.26))
                     Layout.preferredHeight: 56
 
                     onClicked: {
-                        statusLabel.text = "Запуск генерации для: " + photoDropZone.selectedFile
+                        window.resultStatus = "success"
                     }
                 }
             }
+        }
+    }
 
-            Label {
-                id: statusLabel
-                text: "Готово к проверке"
-                color: Colors.black
-                Layout.fillWidth: true
-                elide: Text.ElideMiddle
-            }
+    PhotoLightboxOverlay {
+        id: photoLightbox
+        imageUrl: window.lightboxImageUrl
+
+        onClosed: {
+            window.lightboxImageUrl = ""
+        }
+
+        onDeleteRequested: function(targetUrl) {
+            window.removeUploadedPhoto(targetUrl)
+            window.lightboxImageUrl = ""
         }
     }
 }
