@@ -12,7 +12,8 @@ Item {
     required property var mainAdapter
     required property var historyAdapter
 
-    readonly property var stateData: historyAdapter.state
+    readonly property var stateData:
+        historyAdapter.state
 
     readonly property bool hasSelectedRecord:
         stateData.rows.length > 0
@@ -38,7 +39,9 @@ Item {
 
         defaultSuffix: "obj"
 
-        nameFilters: ["Wavefront OBJ (*.obj)"]
+        nameFilters: [
+            "Wavefront OBJ (*.obj)"
+        ]
 
         onAccepted: {
             root.historyAdapter.confirmExport(selectedFile)
@@ -201,7 +204,9 @@ Item {
 
                 variant: "primary"
 
-                iconText: "←"
+                iconName: "arrow_left"
+                iconSize: 24
+                iconOnRight: false
 
                 Layout.preferredWidth: 190
                 Layout.preferredHeight: 56

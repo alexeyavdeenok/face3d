@@ -34,44 +34,62 @@ Rectangle {
     signal generateClicked()
     signal retryClicked()
 
-    readonly property bool isSuccess: status !== "error"
+    readonly property bool isSuccess:
+        status !== "error"
 
-    readonly property color panelColor: isSuccess ? "#E5FBE2" : "#FFC4C4"
-    readonly property color accentColor: isSuccess ? "#1E9E2A" : "#D63031"
-    readonly property color infoBorderColor: isSuccess ? "#39B54A" : "#E04848"
+    readonly property color panelColor:
+        isSuccess ? "#E5FBE2" : "#FFC4C4"
+
+    readonly property color accentColor:
+        isSuccess ? "#1E9E2A" : "#D63031"
+
+    readonly property color infoBorderColor:
+        isSuccess ? "#39B54A" : "#E04848"
 
     implicitWidth: 600
     implicitHeight: mainColumn.implicitHeight + 40
 
     radius: root.cornerRadius
+
     color: root.panelColor
 
     ColumnLayout {
         id: mainColumn
+
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+
         anchors.margins: 20
+
         spacing: 16
 
-        // Заголовок статуса + иконка успешного завершения
+        // Заголовок результата
+
         RowLayout {
             Layout.fillWidth: true
+
             spacing: 10
 
             Text {
-                text: root.isSuccess ? root.successTitle : root.errorTitle
+                text: root.isSuccess
+                    ? root.successTitle
+                    : root.errorTitle
+
                 color: root.accentColor
+
                 font.pixelSize: 15
                 font.weight: Font.Medium
             }
 
-            Text {
+            Icon {
                 visible: root.isSuccess
-                text: "✓"
+
+                name: "check"
+                size: 24
                 color: root.accentColor
-                font.pixelSize: 18
-                font.bold: true
+
+                Layout.alignment: Qt.AlignVCenter
             }
 
             Item {
@@ -79,53 +97,79 @@ Rectangle {
             }
         }
 
-        // Блок сопутствующей текстовой информации
+        // Информация о результате
+
         Rectangle {
             id: infoBox
+
             Layout.fillWidth: true
-            Layout.preferredHeight: root.isSuccess ? 64 : 100
+
+            Layout.preferredHeight:
+                root.isSuccess ? 64 : 100
+
             radius: root.infoBoxRadius
+
             color: "transparent"
+
             border.width: 1.5
             border.color: root.infoBorderColor
 
             Text {
                 anchors.fill: parent
                 anchors.margins: 14
+
                 text: root.infoText
-                color: root.isSuccess ? Styles.Colors.black : root.accentColor
+
+                color: root.isSuccess
+                    ? Styles.Colors.black
+                    : root.accentColor
+
                 font.pixelSize: 14
+
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
+
                 wrapMode: Text.WordWrap
                 elide: Text.ElideRight
             }
         }
 
-        // Дополнительные действия только для успешной реконструкции
+        // Действия с успешным результатом
+
         RowLayout {
             id: secondaryActionsRow
+
             visible: root.isSuccess
+
             Layout.fillWidth: true
+
             spacing: 18
+
+            // Экспорт
 
             Button {
                 id: exportButton
+
                 text: root.exportText
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: 62
+
                 font.pixelSize: 14
                 font.weight: Font.Normal
 
                 background: Rectangle {
                     radius: 16
+
                     color: exportButton.down
-                           ? Qt.darker(Styles.Colors.secondary, 1.06)
-                           : Styles.Colors.secondary
+                        ? Qt.darker(Styles.Colors.secondary, 1.06)
+                        : Styles.Colors.secondary
+
                     border.width: 1.5
                     border.color: Styles.Colors.primary
 
                     layer.enabled: true
+
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: Styles.Colors.shadow
@@ -138,8 +182,11 @@ Rectangle {
 
                 contentItem: Text {
                     text: exportButton.text
+
                     color: Styles.Colors.primary
+
                     font: exportButton.font
+
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -147,23 +194,31 @@ Rectangle {
                 onClicked: root.exportClicked()
             }
 
+            // Просмотр
+
             Button {
                 id: viewButton
+
                 text: root.viewText
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: 62
+
                 font.pixelSize: 14
                 font.weight: Font.Normal
 
                 background: Rectangle {
                     radius: 16
+
                     color: viewButton.down
-                           ? Qt.darker(Styles.Colors.secondary, 1.06)
-                           : Styles.Colors.secondary
+                        ? Qt.darker(Styles.Colors.secondary, 1.06)
+                        : Styles.Colors.secondary
+
                     border.width: 1.5
                     border.color: Styles.Colors.primary
 
                     layer.enabled: true
+
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: Styles.Colors.shadow
@@ -176,8 +231,11 @@ Rectangle {
 
                 contentItem: Text {
                     text: viewButton.text
+
                     color: Styles.Colors.primary
+
                     font: viewButton.font
+
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -185,23 +243,31 @@ Rectangle {
                 onClicked: root.viewClicked()
             }
 
+            // Удаление
+
             Button {
                 id: deleteButton
+
                 text: root.deleteText
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: 62
+
                 font.pixelSize: 14
                 font.weight: Font.Normal
 
                 background: Rectangle {
                     radius: 16
+
                     color: deleteButton.down
-                           ? Qt.darker(Styles.Colors.secondary, 1.06)
-                           : Styles.Colors.secondary
+                        ? Qt.darker(Styles.Colors.secondary, 1.06)
+                        : Styles.Colors.secondary
+
                     border.width: 1.5
                     border.color: Styles.Colors.danger
 
                     layer.enabled: true
+
                     layer.effect: MultiEffect {
                         shadowEnabled: true
                         shadowColor: Styles.Colors.shadow
@@ -212,24 +278,53 @@ Rectangle {
                     }
                 }
 
-                contentItem: Text {
-                    text: deleteButton.text
-                    color: Styles.Colors.danger
-                    font: deleteButton.font
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                contentItem: Item {
+                    implicitWidth: deleteContent.implicitWidth
+                    implicitHeight: deleteContent.implicitHeight
+
+                    Row {
+                        id: deleteContent
+
+                        anchors.centerIn: parent
+
+                        spacing: 8
+
+                        Text {
+                            anchors.verticalCenter:
+                                parent.verticalCenter
+
+                            text: deleteButton.text
+
+                            color: Styles.Colors.danger
+
+                            font: deleteButton.font
+                        }
+
+                        Icon {
+                            anchors.verticalCenter:
+                                parent.verticalCenter
+
+                            name: "trash"
+                            size: 20
+                            color: Styles.Colors.danger
+                        }
+                    }
                 }
 
                 onClicked: root.deleteClicked()
             }
         }
 
-        // Нижний ряд: История + (Сгенерировать / Попробовать снова)
+        // Нижняя панель действий
+
         RowLayout {
             id: bottomActionsRow
+
             visible: root.showBottomActions
+
             Layout.fillWidth: true
             Layout.topMargin: 4
+
             spacing: 18
 
             Item {
@@ -238,10 +333,19 @@ Rectangle {
 
             ActButton {
                 id: historyBtn
+
                 text: root.historyText
+
                 variant: "secondary"
-                iconText: "↻"
-                Layout.preferredWidth: Math.max(140, Math.min(195, root.width * 0.23))
+
+                iconName: "rotate"
+                iconSize: 24
+
+                Layout.preferredWidth: Math.max(
+                    140,
+                    Math.min(195, root.width * 0.23)
+                )
+
                 Layout.preferredHeight: 56
 
                 onClicked: root.historyClicked()
@@ -249,11 +353,25 @@ Rectangle {
 
             ActButton {
                 id: primaryActionBtn
-                text: root.isSuccess ? root.generateText : root.retryText
+
+                text: root.isSuccess
+                    ? root.generateText
+                    : root.retryText
+
                 variant: "primary"
-                iconText: root.isSuccess ? "▶" : "↻"
+
+                iconName: root.isSuccess
+                    ? "play"
+                    : "rotate"
+
+                iconSize: 24
                 iconOnRight: true
-                Layout.preferredWidth: Math.max(165, Math.min(235, root.width * 0.27))
+
+                Layout.preferredWidth: Math.max(
+                    165,
+                    Math.min(235, root.width * 0.27)
+                )
+
                 Layout.preferredHeight: 56
 
                 onClicked: {

@@ -26,6 +26,9 @@ Item {
     readonly property bool hasError:
         screenState.status === "error"
 
+    readonly property bool isLightboxOpen:
+        screenState.lightboxOpen
+
     readonly property int contentMargin: 20
     readonly property int sectionSpacing: 14
 
@@ -88,8 +91,15 @@ Item {
     // ==========================================
 
     RowLayout {
+        id: mainLayout
+
         anchors.fill: parent
         anchors.margins: root.contentMargin
+
+        // Блокируем основной интерфейс,
+        // пока открыт просмотр фотографии.
+
+        enabled: !root.isLightboxOpen
 
         spacing: 20
 
@@ -145,8 +155,12 @@ Item {
 
                 Layout.minimumHeight: 0
 
-                flickableDirection: Flickable.VerticalFlick
-                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection:
+                    Flickable.VerticalFlick
+
+                boundsBehavior:
+                    Flickable.StopAtBounds
+
                 contentWidth: width
                 contentHeight: contentColumn.height
 
@@ -157,15 +171,22 @@ Item {
                 ColumnLayout {
                     id: contentColumn
 
-                    width: Math.max(0, contentScroll.width - 12)
+                    width: Math.max(
+                        0,
+                        contentScroll.width - 12
+                    )
 
                     readonly property real minimumContentHeight:
                         140
                         + (root.hasPhotos
-                           ? photosScroll.sectionHeight + spacing : 0)
-                        + (root.isRunning ? 76 + spacing : 0)
+                            ? photosScroll.sectionHeight + spacing
+                            : 0)
+                        + (root.isRunning
+                            ? 76 + spacing
+                            : 0)
                         + (root.hasResult
-                           ? resultCard.implicitHeight + spacing : 0)
+                            ? resultCard.implicitHeight + spacing
+                            : 0)
 
                     height: Math.max(
                         contentScroll.height,
@@ -225,7 +246,10 @@ Item {
                         Layout.fillWidth: true
 
                         readonly property real sectionHeight:
-                            Math.min(photosSection.implicitHeight, 170)
+                            Math.min(
+                                photosSection.implicitHeight,
+                                170
+                            )
 
                         Layout.minimumHeight: sectionHeight
                         Layout.preferredHeight: sectionHeight
@@ -234,8 +258,12 @@ Item {
 
                         clip: true
 
-                        flickableDirection: Flickable.VerticalFlick
-                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection:
+                            Flickable.VerticalFlick
+
+                        boundsBehavior:
+                            Flickable.StopAtBounds
+
                         contentWidth: width
                         contentHeight: photosSection.implicitHeight
 
@@ -248,7 +276,10 @@ Item {
                         UploadedPhotosSection {
                             id: photosSection
 
-                            width: Math.max(0, contentColumn.width - 12)
+                            width: Math.max(
+                                0,
+                                contentColumn.width - 12
+                            )
 
                             height: implicitHeight
 
@@ -379,7 +410,9 @@ Item {
 
                     variant: "secondary"
 
-                    iconText: "↻"
+                    iconName: "rotate"
+                    iconSize: 24
+                    iconOnRight: false
 
                     Layout.preferredWidth: Math.max(
                         120,
@@ -402,19 +435,20 @@ Item {
 
                 ActButton {
                     text: root.isRunning
-                          ? "Отменить"
-                          : root.hasError
+                        ? "Отменить"
+                        : root.hasError
                             ? "Попробовать снова"
                             : "Сгенерировать"
 
                     variant: "primary"
 
-                    iconText: root.isRunning
-                              ? "×"
-                              : root.hasError
-                                ? "↻"
-                                : "▶"
+                    iconName: root.isRunning
+                        ? "x"
+                        : root.hasError
+                            ? "rotate"
+                            : "play"
 
+                    iconSize: 24
                     iconOnRight: true
 
                     Layout.preferredWidth: Math.max(
@@ -458,13 +492,15 @@ Item {
 
         z: 100
 
-        imageUrl: root.screenState.lightboxOpen
-                  ? root.screenState.selectedPhotoUrl
-                  : ""
+        enabled: root.isLightboxOpen
+
+        imageUrl: root.isLightboxOpen
+            ? root.screenState.selectedPhotoUrl
+            : ""
 
         toolbarMode: root.screenState.cropMode
-                     ? "crop"
-                     : "view"
+            ? "crop"
+            : "view"
 
         onClosed: {
             root.generationAdapter.closePhoto()

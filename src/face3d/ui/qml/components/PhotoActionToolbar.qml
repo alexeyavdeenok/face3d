@@ -11,15 +11,15 @@ Rectangle {
     // "view" | "crop"
     property string mode: "view"
 
-    // Иконки/символы (при желании можно заменить на иконки или SVG/Image)
-    property string cropIcon: "⤢"
-    property string fitIcon: "↙↗"
-    property string deleteIcon: "🗑"
-    property string confirmIcon: "✓"
-    property string cancelIcon: "✕"
+    property string cropIcon: "crop"
+    property string fitIcon: "minimize"
+    property string deleteIcon: "trash"
+    property string confirmIcon: "check"
+    property string cancelIcon: "x"
 
     property int cornerRadius: 12
     property int buttonSize: 40
+    property int iconSize: 28
 
     signal cropClicked()
     signal fitClicked()
@@ -27,7 +27,8 @@ Rectangle {
     signal confirmCropClicked()
     signal cancelCropClicked()
 
-    readonly property bool isCropMode: mode === "crop"
+    readonly property bool isCropMode:
+        mode === "crop"
 
     implicitWidth: actionsRow.implicitWidth + 24
     implicitHeight: actionsRow.implicitHeight + 12
@@ -36,6 +37,7 @@ Rectangle {
     color: Styles.Colors.white
 
     layer.enabled: true
+
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: Styles.Colors.shadow
@@ -47,89 +49,115 @@ Rectangle {
 
     RowLayout {
         id: actionsRow
+
         anchors.centerIn: parent
+
         spacing: 14
 
-        // Режим просмотра: Обрезать / Вписать / Удалить
         Repeater {
-            model: root.isCropMode ? [] : [
-                { key: "crop", text: root.cropIcon, danger: false },
-                { key: "fit", text: root.fitIcon, danger: false },
-                { key: "delete", text: root.deleteIcon, danger: true }
-            ]
+            model: root.isCropMode
+                ? [
+                    {
+                        key: "cancel",
+                        iconName: root.cancelIcon,
+                        title: "Отменить обрезку"
+                    },
+                    {
+                        key: "confirm",
+                        iconName: root.confirmIcon,
+                        title: "Применить обрезку"
+                    }
+                ]
+                : [
+                    {
+                        key: "crop",
+                        iconName: root.cropIcon,
+                        title: "Обрезать"
+                    },
+                    {
+                        key: "fit",
+                        iconName: root.fitIcon,
+                        title: "Вписать фотографию"
+                    },
+                    {
+                        key: "delete",
+                        iconName: root.deleteIcon,
+                        title: "Удалить фотографию"
+                    }
+                ]
 
             delegate: ToolButton {
-                id: actionBtn
+                id: actionButton
+
+                required property var modelData
+
                 Layout.preferredWidth: root.buttonSize
                 Layout.preferredHeight: root.buttonSize
+
                 hoverEnabled: true
+
+                Accessible.name: modelData.title
+
+                ToolTip.visible: hovered
+                ToolTip.text: modelData.title
+                ToolTip.delay: 600
 
                 background: Rectangle {
                     radius: 8
-                    color: actionBtn.down
-                           ? Qt.rgba(Styles.Colors.primary.r, Styles.Colors.primary.g, Styles.Colors.primary.b, 0.14)
-                           : (actionBtn.hovered
-                              ? Qt.rgba(Styles.Colors.primary.r, Styles.Colors.primary.g, Styles.Colors.primary.b, 0.07)
-                              : "transparent")
-                }
 
-                contentItem: Text {
-                    text: modelData.text
-                    color: modelData.danger ? Styles.Colors.danger : Styles.Colors.primary
-                    font.pixelSize: modelData.key === "fit" ? 13 : 18
-                    font.bold: modelData.key === "crop"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                    color: actionButton.down
+                        ? Qt.rgba(
+                            Styles.Colors.primary.r,
+                            Styles.Colors.primary.g,
+                            Styles.Colors.primary.b,
+                            0.14
+                        )
+                        : actionButton.hovered
+                            ? Qt.rgba(
+                                Styles.Colors.primary.r,
+                                Styles.Colors.primary.g,
+                                Styles.Colors.primary.b,
+                                0.07
+                            )
+                            : "transparent"
 
-                onClicked: {
-                    if (modelData.key === "crop") {
-                        root.cropClicked()
-                    } else if (modelData.key === "fit") {
-                        root.fitClicked()
-                    } else if (modelData.key === "delete") {
-                        root.deleteClicked()
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: 100
+                        }
                     }
                 }
-            }
-        }
 
-        // Режим обрезки: Крестик (отмена) и Галочка (применить)
-        Repeater {
-            model: root.isCropMode ? [
-                { key: "cancel", text: root.cancelIcon, accent: Styles.Colors.danger },
-                { key: "confirm", text: root.confirmIcon, accent: Styles.Colors.primary }
-            ] : []
+                contentItem: Item {
+                    Icon {
+                        anchors.centerIn: parent
 
-            delegate: ToolButton {
-                id: cropBtn
-                Layout.preferredWidth: root.buttonSize
-                Layout.preferredHeight: root.buttonSize
-                hoverEnabled: true
-
-                background: Rectangle {
-                    radius: 8
-                    color: cropBtn.down
-                           ? Qt.rgba(modelData.accent.r, modelData.accent.g, modelData.accent.b, 0.16)
-                           : (cropBtn.hovered
-                              ? Qt.rgba(modelData.accent.r, modelData.accent.g, modelData.accent.b, 0.08)
-                              : "transparent")
-                }
-
-                contentItem: Text {
-                    text: modelData.text
-                    color: modelData.accent
-                    font.pixelSize: 18
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                        name: actionButton.modelData.iconName
+                        size: root.iconSize
+                    }
                 }
 
                 onClicked: {
-                    if (modelData.key === "cancel") {
+                    switch (modelData.key) {
+                    case "crop":
+                        root.cropClicked()
+                        break
+
+                    case "fit":
+                        root.fitClicked()
+                        break
+
+                    case "delete":
+                        root.deleteClicked()
+                        break
+
+                    case "cancel":
                         root.cancelCropClicked()
-                    } else if (modelData.key === "confirm") {
+                        break
+
+                    case "confirm":
                         root.confirmCropClicked()
+                        break
                     }
                 }
             }
