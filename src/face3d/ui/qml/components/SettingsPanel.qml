@@ -68,9 +68,9 @@ Item {
                         options: modelData.options ?? ["Первый", "Второй", "Третий"]
                         selectedIndex: modelData.selectedIndex ?? 0
 
-                        onCheckedChanged: {
+                        onSwitchChanged: function(value) {
                             if (modelData.key !== undefined) {
-                                root.settingChanged(modelData.key, checked)
+                                root.settingChanged(modelData.key, value)
                             }
                         }
 

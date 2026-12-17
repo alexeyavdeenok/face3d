@@ -25,6 +25,7 @@ Item {
     property int selectedIndex: 0
 
     // События
+    signal switchChanged(bool value)
     signal optionSelected(int index)
     signal sliderMoved(real value)
 
@@ -106,7 +107,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.checked = !root.checked
+                onClicked: root.switchChanged(!root.checked)
             }
         }
 
@@ -136,7 +137,6 @@ Item {
             }
 
             onActivated: function(index) {
-                root.selectedIndex = index
                 root.optionSelected(index)
             }
         }
@@ -169,6 +169,7 @@ Item {
             to: root.sliderTo
             value: root.sliderValue
             padding: 0
+            live: true
 
             background: Rectangle {
                 x: 0
@@ -195,9 +196,26 @@ Item {
                 color: Styles.Colors.primary
             }
 
+            // Keep drag updates local; commit once the gesture ends.
+            property bool pendingCommit: false
+
+            function commitValue() {
+                if (!pendingCommit)
+                    return
+                pendingCommit = false
+                if (Math.abs(value - root.sliderValue) > 0.000001)
+                    root.sliderMoved(value)
+            }
+
             onMoved: {
-                root.sliderValue = value
-                root.sliderMoved(value)
+                pendingCommit = true
+                if (!pressed)
+                    commitValue()
+            }
+
+            onPressedChanged: {
+                if (!pressed)
+                    commitValue()
             }
         }
     }

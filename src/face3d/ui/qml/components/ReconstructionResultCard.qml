@@ -22,6 +22,8 @@ Rectangle {
     property string generateText: "Сгенерировать"
     property string retryText: "Попробовать снова"
 
+    property bool showBottomActions: true
+
     property int cornerRadius: 18
     property int infoBoxRadius: 14
 
@@ -81,7 +83,7 @@ Rectangle {
         Rectangle {
             id: infoBox
             Layout.fillWidth: true
-            Layout.preferredHeight: root.isSuccess ? 64 : 185
+            Layout.preferredHeight: root.isSuccess ? 64 : 100
             radius: root.infoBoxRadius
             color: "transparent"
             border.width: 1.5
@@ -225,6 +227,7 @@ Rectangle {
         // Нижний ряд: История + (Сгенерировать / Попробовать снова)
         RowLayout {
             id: bottomActionsRow
+            visible: root.showBottomActions
             Layout.fillWidth: true
             Layout.topMargin: 4
             spacing: 18

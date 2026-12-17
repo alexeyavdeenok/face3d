@@ -16,7 +16,7 @@ ColumnLayout {
     property string exportText: "Экспорт"
     property string deleteText: "Удалить"
 
-    property int previewRadius: 20
+    property int previewRadius: 0
     property int buttonRadius: 14
 
     signal viewClicked(var itemData)
@@ -70,6 +70,8 @@ ColumnLayout {
 
         Button {
             id: viewButton
+            enabled: !!root.record && root.record.status === "Выполнено"
+            opacity: enabled ? 1 : 0.45
             text: root.viewText
             Layout.fillWidth: true
             Layout.preferredHeight: 58
@@ -109,6 +111,8 @@ ColumnLayout {
 
         Button {
             id: exportButton
+            enabled: !!root.record && root.record.status === "Выполнено"
+            opacity: enabled ? 1 : 0.45
             text: root.exportText
             Layout.fillWidth: true
             Layout.preferredHeight: 58
@@ -150,6 +154,8 @@ ColumnLayout {
     // Нижнее действие: Удалить
     Button {
         id: deleteButton
+        enabled: !!root.record
+        opacity: enabled ? 1 : 0.45
         text: root.deleteText
         Layout.fillWidth: true
         Layout.preferredHeight: 58

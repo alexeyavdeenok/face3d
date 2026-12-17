@@ -28,7 +28,6 @@ Rectangle {
         anchors.fill: parent
         onClicked: {
             if (root.toolbarMode === "crop") {
-                root.toolbarMode = "view"
                 root.cropCancelled()
             } else {
                 root.closed()
@@ -93,7 +92,6 @@ Rectangle {
             mode: root.toolbarMode
 
             onCropClicked: {
-                root.toolbarMode = "crop"
                 root.cropRequested()
             }
 
@@ -103,20 +101,14 @@ Rectangle {
             }
 
             onDeleteClicked: {
-                var current = root.imageUrl
-                root.toolbarMode = "view"
-                root.imageUrl = ""
-                root.deleteRequested(current)
+                root.deleteRequested(root.imageUrl)
             }
 
             onConfirmCropClicked: {
-                var current = root.imageUrl
-                root.toolbarMode = "view"
-                root.cropConfirmed(current)
+                root.cropConfirmed(root.imageUrl)
             }
 
             onCancelCropClicked: {
-                root.toolbarMode = "view"
                 root.cropCancelled()
             }
         }

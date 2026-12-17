@@ -46,6 +46,16 @@ Item {
             color: Styles.Colors.secondary
             clip: true
 
+            Rectangle {
+                id: roundedMask
+                anchors.fill: parent
+                radius: imageClipper.radius
+                color: "white"
+                antialiasing: true
+                visible: false
+                layer.enabled: true
+            }
+
             Image {
                 id: photoImage
                 anchors.fill: parent
@@ -53,6 +63,13 @@ Item {
                 fillMode: root.fillMode
                 asynchronous: true
                 cache: false
+
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: roundedMask
+                    autoPaddingEnabled: false
+                }
             }
         }
 

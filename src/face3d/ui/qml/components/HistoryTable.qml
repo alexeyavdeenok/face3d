@@ -30,12 +30,12 @@ ColumnLayout {
                                        : null
 
     // Доступная ширина под 4 колонки внутри шапки/строки
-    readonly property real innerWidth: Math.max(200, headerBar.width - horizontalPadding * 2 - columnSpacing * 3)
+    readonly property real innerWidth: Math.max(0, headerBar.width - horizontalPadding * 2 - columnSpacing * 3)
 
     // Фиксированная геометрия колонок (не зависит от содержимого ячеек)
-    readonly property real idColWidth: Math.max(52, Math.min(90, innerWidth * 0.14))
-    readonly property real durationColWidth: Math.max(58, Math.min(100, innerWidth * 0.16))
-    readonly property real flexWidth: Math.max(80, innerWidth - idColWidth - durationColWidth)
+    readonly property real idColWidth: innerWidth * 0.14
+    readonly property real durationColWidth: innerWidth * 0.16
+    readonly property real flexWidth: Math.max(0, innerWidth - idColWidth - durationColWidth)
     readonly property real dateColWidth: flexWidth * 0.5
     readonly property real statusColWidth: flexWidth * 0.5
 
@@ -208,10 +208,8 @@ ColumnLayout {
 
                 onClicked: {
                     if (root.selectedIndex === index && root.allowDeselectOnSecondClick) {
-                        root.selectedIndex = -1
                         root.selectionCleared()
                     } else {
-                        root.selectedIndex = index
                         root.rowSelected(index, itemData)
                     }
                 }

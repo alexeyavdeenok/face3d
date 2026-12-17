@@ -30,7 +30,7 @@ RowLayout {
 
     signal filtersChanged(var filters)
 
-    spacing: 18
+    spacing: 8
 
     function emitChange() {
         root.filtersChanged(root.currentFilters)
@@ -39,6 +39,8 @@ RowLayout {
     // Фильтр 1: Статус
     ColumnLayout {
         Layout.preferredWidth: 118
+        Layout.minimumWidth: 0
+        Layout.fillWidth: true
         spacing: 6
 
         Label {
@@ -56,8 +58,7 @@ RowLayout {
             currentIndex: root.statusIndex
 
             onActivated: function(index) {
-                root.statusIndex = index
-                root.emitChange()
+                root.filtersChanged(Object.assign({}, root.currentFilters, {status: root.statusOptions[index]}))
             }
         }
     }
@@ -65,6 +66,8 @@ RowLayout {
     // Фильтр 2: Дата
     ColumnLayout {
         Layout.preferredWidth: 118
+        Layout.minimumWidth: 0
+        Layout.fillWidth: true
         spacing: 6
 
         Label {
@@ -82,8 +85,7 @@ RowLayout {
             currentIndex: root.dateIndex
 
             onActivated: function(index) {
-                root.dateIndex = index
-                root.emitChange()
+                root.filtersChanged(Object.assign({}, root.currentFilters, {date: root.dateOptions[index]}))
             }
         }
     }
@@ -91,6 +93,8 @@ RowLayout {
     // Фильтр 3: Сортировка / доп. параметр
     ColumnLayout {
         Layout.preferredWidth: 118
+        Layout.minimumWidth: 0
+        Layout.fillWidth: true
         spacing: 6
 
         Label {
@@ -108,8 +112,7 @@ RowLayout {
             currentIndex: root.sortIndex
 
             onActivated: function(index) {
-                root.sortIndex = index
-                root.emitChange()
+                root.filtersChanged(Object.assign({}, root.currentFilters, {sort: root.sortOptions[index]}))
             }
         }
     }

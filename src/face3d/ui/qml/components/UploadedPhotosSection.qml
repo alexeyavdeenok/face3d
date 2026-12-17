@@ -15,24 +15,25 @@ ColumnLayout {
     property real maxCardWidth: 230
     property var imageFillMode: Image.PreserveAspectCrop
 
+    signal addPhotosRequested()
     signal photoClicked(int index, url fileUrl)
 
     visible: root.photoUrls && root.photoUrls.length >= 1
     spacing: 10
 
-    readonly property int count: root.photoUrls ? root.photoUrls.length : 0
+    readonly property int count: root.photoUrls && root.photoUrls.length > 0 ? root.photoUrls.length + 1 : 0
 
     readonly property int columnsCount: {
         var avail = Math.max(root.minCardWidth, root.width)
-        var step = root.minCardWidth + flowGrid.columnSpacing
-        return Math.max(1, Math.floor((avail + flowGrid.columnSpacing) / step))
+        var step = root.minCardWidth + flowGrid.spacing
+        return Math.max(1, Math.floor((avail + flowGrid.spacing) / step))
     }
 
     readonly property real computedCardWidth: {
         var cols = root.columnsCount
-        var totalSpacing = flowGrid.columnSpacing * Math.max(0, cols - 1)
+        var totalSpacing = flowGrid.spacing * Math.max(0, cols - 1)
         var rawWidth = (Math.max(root.minCardWidth, root.width) - totalSpacing) / cols
-        return Math.max(root.minCardWidth, Math.min(root.maxCardWidth, rawWidth))
+        return Math.max(1, Math.min(root.width, root.maxCardWidth, rawWidth))
     }
 
     readonly property real computedCardHeight: Math.round(computedCardWidth / root.cardAspectRatio)
@@ -80,9 +81,33 @@ ColumnLayout {
                 selected: index === root.selectedIndex
 
                 onClicked: function(fileUrl) {
-                    root.selectedIndex = index
                     root.photoClicked(index, fileUrl)
                 }
+            }
+        }
+
+        Rectangle {
+            width: root.computedCardWidth
+            height: root.computedCardHeight
+            radius: 14
+            color: addMouseArea.containsMouse ? "#E5E9FF" : "#F2F4FF"
+            border.width: 1
+            border.color: Styles.Colors.primary
+
+            Text {
+                anchors.centerIn: parent
+                text: "+"
+                color: Styles.Colors.primary
+                font.pixelSize: 42
+                font.weight: Font.Light
+            }
+
+            MouseArea {
+                id: addMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.addPhotosRequested()
             }
         }
     }
