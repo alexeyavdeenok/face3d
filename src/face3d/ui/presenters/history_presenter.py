@@ -1,88 +1,273 @@
-from copy import deepcopy
-from face3d.ui.state.history_screen_store import HistoryScreenStore
+from __future__ import annotations
+
+from typing import Any
+
+from face3d.domain.enums import JobStatus
+
+from face3d.application.api.history_api import HistoryApi
+from face3d.application.api.preview_api import PreviewApi
+from face3d.application.api.export_api import ExportApi
+
+from face3d.application.dto.history_dto import (
+    HistoryRecordDto,
+    HistoryFiltersDto,
+)
+
+from face3d.application.dto.export_dto import ExportStatus
+
+from face3d.ui.mappers.history_mapper import (
+    history_filters_from_qml,
+    normalize_history_filters,
+)
+
+from face3d.ui.state.history_screen_store import (
+    HistoryScreenStore,
+)
+
+from face3d.ui.view_interfaces.history_view_interface import (
+    HistoryViewInterface,
+)
+
 
 class HistoryPresenter:
-    def __init__(self, view, container, store: HistoryScreenStore):
-        self.view = view
-        self.container = container
-        self.store = store
-        self.pending_export_id = None
 
-    def refresh(self):
+    def __init__(
+        self,
+        view: HistoryViewInterface,
+        history_api: HistoryApi,
+        preview_api: PreviewApi,
+        export_api: ExportApi,
+        store: HistoryScreenStore,
+    ) -> None:
+
+        self.view = view
+        self.store = store
+
+        self._history_api = history_api
+        self._preview_api = preview_api
+        self._export_api = export_api
+
+        self.pending_export_id: str | None = None
+
+    # ==========================================
+    # Загрузка истории
+    # ==========================================
+
+    def refresh(self) -> None:
+        self._refresh(self.store.filters)
+
+    def _refresh(
+        self,
+        filters: HistoryFiltersDto,
+    ) -> None:
+
         try:
-            self.store.options = self.container.history_api.get_filter_options()
-            for key, values in self.store.options.items():
-                if self.store.filters.get(key) not in values:
-                    self.store.filters[key] = values[0] if values else ''
-            self.store.rows = self.container.history_api.list_records(self.store.filters)
+            options = self._history_api.get_filter_options()
+
+            normalized_filters = normalize_history_filters(
+                filters,
+                options,
+            )
+
+            records = self._history_api.list_records(
+                normalized_filters
+            )
+
+            self.store.options = options
+            self.store.filters = normalized_filters
+            self.store.rows = list(records)
+
             if self.store.selected_index < 0:
                 self.store.selected_id = None
+
             self.view.render(self.store)
+
         except Exception as exc:
             self.view.show_error(str(exc))
 
-    def set_filters(self, filters):
-        self.store.filters = {k: str(v) for k, v in filters.items()
-                              if k in ('status', 'date', 'sort')}
-        self.refresh()
+    # ==========================================
+    # Фильтрация
+    # ==========================================
 
-    def select(self, index):
-        self.store.selected_id = (str(self.store.rows[index]['id'])
-                                  if 0 <= index < len(self.store.rows) else None)
+    def set_filters(
+        self,
+        filters: dict[str, Any],
+    ) -> None:
+
+        try:
+            parsed_filters = history_filters_from_qml(
+                filters
+            )
+
+        except Exception as exc:
+            self.view.show_error(str(exc))
+            self.view.render(self.store)
+            return
+
+        self._refresh(parsed_filters)
+
+    # ==========================================
+    # Выбор записи
+    # ==========================================
+
+    def select(self, index: int) -> None:
+        if 0 <= index < len(self.store.rows):
+            self.store.selected_id = (
+                self.store.rows[index].id
+            )
+
+        else:
+            self.store.selected_id = None
+
         self.view.render(self.store)
 
-    def _record(self, successful=False):
+    def _record(
+        self,
+        successful: bool = False,
+    ) -> HistoryRecordDto | None:
+
         if self.store.selected_id is None:
             return None
-        record = self.container.history_api.get_record(self.store.selected_id)
-        if not record:
-            raise ValueError('Запись не найдена')
-        if successful and record.get('status') != 'Выполнено':
-            raise ValueError('Реконструкция не завершена успешно')
+
+        record = self._history_api.get_record(
+            self.store.selected_id
+        )
+
+        if record is None:
+            raise ValueError(
+                "Запись не найдена"
+            )
+
+        if successful and record.status != JobStatus.DONE:
+            raise ValueError(
+                "Реконструкция не завершена успешно"
+            )
+
         return record
 
-    def view_result(self):
+    # ==========================================
+    # Просмотр результата
+    # ==========================================
+
+    def view_result(self) -> None:
         try:
-            record = self._record(True)
-            if record:
-                self.container.preview_api.open_record_preview(record)
+            record = self._record(
+                successful=True
+            )
+
+            if record is not None:
+                self._preview_api.open_record_preview(
+                    record
+                )
+
         except Exception as exc:
             self.view.show_error(str(exc))
 
-    def export_result(self):
-        try:
-            record = self._record(True)
-            if record:
-                self.pending_export_id = str(record['id'])
-                self.view.request_export_path()
-        except Exception as exc:
-            self.view.show_error(str(exc))
+    # ==========================================
+    # Экспорт
+    # ==========================================
 
-    def cancel_export(self):
+    def export_result(self) -> None:
         self.pending_export_id = None
 
-    def confirm_export(self, path):
+        try:
+            record = self._record(
+                successful=True
+            )
+
+            if record is None:
+                return
+
+            self.pending_export_id = record.id
+
+            self.view.request_export_path()
+
+        except Exception as exc:
+            self.pending_export_id = None
+            self.view.show_error(str(exc))
+
+    def cancel_export(self) -> None:
+        self.pending_export_id = None
+
+    def confirm_export(
+        self,
+        path: str,
+    ) -> None:
+
         record_id = self.pending_export_id
+
         self.cancel_export()
+
         if not record_id or not path:
             return
+
         try:
-            record = self.container.history_api.get_record(record_id)
-            if not record or record.get('status') != 'Выполнено':
-                raise ValueError('Результат недоступен')
-            result = self.container.export_api.export_record(record, path)
-            if result.get('status') != 'ok':
-                raise ValueError('Ошибка экспорта')
-            self.view.show_message('Экспорт завершён: ' + str(result['path']))
+            record = self._history_api.get_record(
+                record_id
+            )
+
+            if record is None:
+                raise ValueError(
+                    "Результат недоступен"
+                )
+
+            if record.status != JobStatus.DONE:
+                raise ValueError(
+                    "Реконструкция не завершена успешно"
+                )
+
+            result = self._export_api.export_record(
+                record,
+                path,
+            )
+
+            if result.status == ExportStatus.CANCELLED:
+                return
+
+            if (
+                result.status != ExportStatus.SUCCESS
+                or not result.path
+            ):
+                raise ValueError(
+                    result.info_text
+                    or "Ошибка экспорта"
+                )
+
+            self.view.show_message(
+                f"Экспорт завершён: {result.path}"
+            )
+
         except Exception as exc:
             self.view.show_error(str(exc))
 
-    def delete_result(self, record_id):
+    # ==========================================
+    # Удаление результата
+    # ==========================================
+
+    def delete_result(
+        self,
+        record_id: str,
+    ) -> None:
+
+        record_id = str(record_id)
+
         try:
-            if not self.container.history_api.delete_record(str(record_id)):
-                raise ValueError('Запись не найдена')
-            if self.store.selected_id == str(record_id):
+            deleted = self._history_api.delete_record(
+                record_id
+            )
+
+            if not deleted:
+                raise ValueError(
+                    "Запись не найдена"
+                )
+
+            if self.store.selected_id == record_id:
                 self.store.selected_id = None
+
+            if self.pending_export_id == record_id:
+                self.pending_export_id = None
+
             self.refresh()
+
         except Exception as exc:
             self.view.show_error(str(exc))

@@ -1,7 +1,15 @@
-from typing import Any
+from face3d.application.dto.history_dto import HistoryRecordDto
 
 from face3d.ui.adapters.generation_view_adapter import (
     GenerationViewAdapter,
+)
+
+from face3d.ui.mappers.history_mapper import (
+    history_record_to_qml,
+)
+
+from face3d.ui.mappers.settings_mapper import (
+    settings_to_qml,
 )
 
 from face3d.ui.state.main_screen_store import (
@@ -27,12 +35,16 @@ class GenerationView:
         settings: SettingsStore,
     ) -> None:
 
-        result = screen.result or {}
+        result = screen.result
 
         self._adapter.update_state({
-            "photos": list(screen.photo_urls),
+            "photos": list(
+                screen.photo_urls
+            ),
 
-            "settings": settings.snapshot(),
+            "settings": settings_to_qml(
+                settings.snapshot()
+            ),
 
             "selectedPhotoIndex": (
                 screen.selected_photo_index
@@ -44,11 +56,23 @@ class GenerationView:
 
             "status": screen.status.value,
 
-            "infoText": result.get("info_text") or "",
+            "infoText": (
+                result.info_text
+                if result is not None
+                else ""
+            ),
 
-            "recordId": result.get("record_id") or "",
+            "recordId": (
+                result.record_id or ""
+                if result is not None
+                else ""
+            ),
 
-            "previewUrl": result.get("preview_url") or "",
+            "previewUrl": (
+                result.preview_url or ""
+                if result is not None
+                else ""
+            ),
 
             "lightboxOpen": screen.lightbox_open,
 
@@ -66,15 +90,29 @@ class GenerationView:
             ),
         })
 
-    def show_error(self, message: str) -> None:
-        self._adapter.errorOccurred.emit(message)
+    def show_error(
+        self,
+        message: str,
+    ) -> None:
 
-    def show_message(self, message: str) -> None:
-        self._adapter.messageOccurred.emit(message)
+        self._adapter.errorOccurred.emit(
+            message
+        )
+
+    def show_message(
+        self,
+        message: str,
+    ) -> None:
+
+        self._adapter.messageOccurred.emit(
+            message
+        )
 
     def request_export_path(
         self,
-        record: dict[str, Any],
+        record: HistoryRecordDto,
     ) -> None:
 
-        self._adapter.exportPathRequested.emit(record)
+        self._adapter.exportPathRequested.emit(
+            history_record_to_qml(record)
+        )

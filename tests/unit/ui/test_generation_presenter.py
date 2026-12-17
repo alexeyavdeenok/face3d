@@ -1,6 +1,18 @@
 from copy import deepcopy
+from threading import Event
+
+from face3d.domain.enums import JobStatus
+
+from face3d.application.dto.generation_dto import (
+    GenerationRequestDto,
+)
 
 from face3d.composition.bootstrap import build_mock_container
+
+from face3d.ui.mocks.apis import (
+    MockPreviewApi,
+    MockExportApi,
+)
 
 from face3d.ui.presenters.generation_presenter import (
     GenerationPresenter,
@@ -35,52 +47,56 @@ class FakeView:
         self.messages.append(message)
 
     def request_export_path(self, record):
-        self.export_record = deepcopy(record)
+        self.export_record = record
 
 
 class SyncGenerationExecutor:
-    """Синхронный executor для unit-тестов."""
+    """Синхронный исполнитель для unit-тестов."""
 
     def __init__(self, api):
         self.api = api
         self.is_running = False
-        self.calls = []
+        self.calls: list[GenerationRequestDto] = []
+        self.cancel_event = None
 
     def start(
         self,
-        photos,
-        settings,
+        request,
         on_finished,
         on_error,
     ):
-        self.is_running = True
+        if self.is_running:
+            raise RuntimeError("Generation is already running")
 
-        self.calls.append((
-            deepcopy(photos),
-            deepcopy(settings),
-        ))
+        self.is_running = True
+        self.cancel_event = Event()
+
+        self.calls.append(request)
 
         try:
             result = self.api.start_generation(
-                photos,
-                settings,
+                request,
+                cancel=self.cancel_event,
             )
 
         except Exception as exc:
             self.is_running = False
+            self.cancel_event = None
+
             on_error(str(exc))
 
         else:
             self.is_running = False
+            self.cancel_event = None
+
             on_finished(result)
 
     def cancel(self):
-        self.api.cancel_generation()
+        if self.cancel_event is not None:
+            self.cancel_event.set()
 
 
 def create_presenter(force_error=False):
-    """Создание изолированного окружения для теста."""
-
     container = build_mock_container(
         force_error=force_error,
         generation_delay=0,
@@ -98,11 +114,17 @@ def create_presenter(force_error=False):
 
     presenter = GenerationPresenter(
         view=view,
-        container=container,
+        generation_api=container.generation_api,
+        settings_api=container.settings_api,
+        history_api=container.history_api,
+        preview_api=container.preview_api,
+        export_api=container.export_api,
         executor=executor,
         screen_store=screen,
         settings_store=settings,
-        navigate_to_history=lambda: navigation.append("history"),
+        navigate_to_history=lambda: navigation.append(
+            "history"
+        ),
         save_state=lambda: None,
     )
 
@@ -133,6 +155,32 @@ def test_add_photos():
     ]
 
 
+def test_add_photos_without_duplicates():
+    presenter, screen, *_ = create_presenter()
+
+    presenter.add_photos([
+        "file:///photo.jpg",
+        "file:///photo.jpg",
+    ])
+
+    assert len(screen.photo_urls) == 1
+
+
+def test_remove_photo():
+    presenter, screen, *_ = create_presenter()
+
+    presenter.add_photos([
+        "file:///first.jpg",
+        "file:///second.jpg",
+    ])
+
+    presenter.remove_photo(0)
+
+    assert screen.photo_urls == [
+        "file:///second.jpg"
+    ]
+
+
 # ==========================================
 # Генерация
 # ==========================================
@@ -146,6 +194,8 @@ def test_successful_generation():
 
     assert screen.status == GenerationStatus.SUCCESS
     assert screen.result is not None
+    assert screen.result.status == JobStatus.DONE
+    assert screen.result.record_id is not None
 
 
 def test_generation_error():
@@ -157,10 +207,49 @@ def test_generation_error():
     presenter.generate()
 
     assert screen.status == GenerationStatus.ERROR
+    assert screen.result is not None
+    assert screen.result.status == JobStatus.FAILED
+
+    assert screen.result.error_code == (
+        "GENERATION_FAILED"
+    )
+
+
+def test_generation_without_photos():
+    presenter, screen, _, _, executor, _ = (
+        create_presenter()
+    )
+
+    presenter.generate()
+
+    assert screen.status == GenerationStatus.IDLE
+    assert not executor.calls
+
+
+def test_generation_uses_typed_request():
+    presenter, _, _, _, executor, _ = (
+        create_presenter()
+    )
+
+    presenter.add_photos(["file:///photo.jpg"])
+    presenter.generate()
+
+    request = executor.calls[0]
+
+    assert isinstance(
+        request,
+        GenerationRequestDto,
+    )
+
+    assert request.photo_urls == (
+        "file:///photo.jpg",
+    )
+
+    assert len(request.parameters) == 4
 
 
 def test_retry_uses_previous_parameters():
-    presenter, screen, view, container, executor, _ = (
+    presenter, _, _, _, executor, _ = (
         create_presenter(force_error=True)
     )
 
@@ -175,16 +264,52 @@ def test_retry_uses_previous_parameters():
     assert executor.calls[0] == executor.calls[1]
 
 
+def test_combo_setting_uses_stable_value():
+    presenter, _, _, _, executor, _ = (
+        create_presenter()
+    )
+
+    presenter.update_setting("mode", 1)
+
+    presenter.add_photos(["file:///photo.jpg"])
+    presenter.generate()
+
+    parameters = {
+        parameter.key: parameter.value
+        for parameter in executor.calls[0].parameters
+    }
+
+    assert parameters["mode"] == "mode_2"
+
+
+def test_invalid_setting_reports_error():
+    presenter, _, view, _, _, _ = (
+        create_presenter()
+    )
+
+    presenter.update_setting("mode", 999)
+
+    assert view.errors
+
+
 # ==========================================
 # Работа с результатом
 # ==========================================
 
 
 def test_delete_result_preserves_photos():
-    presenter, screen, *_ = create_presenter()
+    presenter, screen, _, container, _, _ = (
+        create_presenter()
+    )
 
     presenter.add_photos(["file:///photo.jpg"])
     presenter.generate()
+
+    assert screen.result is not None
+
+    record_id = screen.result.record_id
+
+    assert record_id is not None
 
     presenter.delete_result()
 
@@ -192,9 +317,13 @@ def test_delete_result_preserves_photos():
     assert screen.result is None
     assert len(screen.photo_urls) == 1
 
+    assert container.history_api.get_record(
+        record_id
+    ) is None
+
 
 def test_view_result():
-    presenter, screen, view, container, *_ = (
+    presenter, screen, _, container, _, _ = (
         create_presenter()
     )
 
@@ -202,11 +331,23 @@ def test_view_result():
     presenter.generate()
     presenter.view_result()
 
-    assert container.preview_api.last_opened_record is not None
+    preview_api = container.preview_api
+
+    assert isinstance(
+        preview_api,
+        MockPreviewApi,
+    )
+
+    record = preview_api.last_opened_record
+
+    assert record is not None
+    assert screen.result is not None
+
+    assert record.id == screen.result.record_id
 
 
-def test_export_result():
-    presenter, screen, view, container, *_ = (
+def test_export_result(tmp_path):
+    presenter, _, view, container, _, _ = (
         create_presenter()
     )
 
@@ -217,11 +358,44 @@ def test_export_result():
 
     assert view.export_record is not None
 
-    presenter.confirm_export("/tmp/model.obj")
+    target = str(tmp_path / "model.obj")
 
-    assert container.export_api.exported[-1]["path"] == (
-        "/tmp/model.obj"
+    presenter.confirm_export(target)
+
+    export_api = container.export_api
+
+    assert isinstance(
+        export_api,
+        MockExportApi,
     )
+
+    assert export_api.exported[-1].path == target
+
+    assert view.messages
+    assert not view.errors
+
+
+def test_cancel_export():
+    presenter, _, _, container, _, _ = (
+        create_presenter()
+    )
+
+    presenter.add_photos(["file:///photo.jpg"])
+    presenter.generate()
+
+    presenter.export_result()
+    presenter.cancel_export()
+
+    presenter.confirm_export("model.obj")
+
+    export_api = container.export_api
+
+    assert isinstance(
+        export_api,
+        MockExportApi,
+    )
+
+    assert not export_api.exported
 
 
 # ==========================================
@@ -240,7 +414,7 @@ def test_open_history():
 
 
 # ==========================================
-# Просмотр и кадрирование фотографии
+# Lightbox
 # ==========================================
 
 

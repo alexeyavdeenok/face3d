@@ -1,29 +1,29 @@
 from __future__ import annotations
 
-from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any
+
+from face3d.application.dto.settings_dto import SettingDto
 
 
 @dataclass
 class SettingsStore:
-    items: list[dict[str, Any]] = field(default_factory=list)
+    items: list[SettingDto] = field(default_factory=list)
 
     def set_items(
         self,
-        items: list[dict[str, Any]],
+        items: list[SettingDto],
     ) -> None:
-        self.items = deepcopy(items)
+        self.items = list(items)
 
-    def snapshot(self) -> list[dict[str, Any]]:
-        return deepcopy(self.items)
+    def snapshot(self) -> list[SettingDto]:
+        return list(self.items)
 
     def get_item(
         self,
         key: str,
-    ) -> dict[str, Any] | None:
+    ) -> SettingDto | None:
         for item in self.items:
-            if item.get("key") == key:
-                return deepcopy(item)
+            if item.key == key:
+                return item
 
         return None

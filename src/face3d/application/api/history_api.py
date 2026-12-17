@@ -1,28 +1,47 @@
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
+
+from face3d.application.dto.history_dto import (
+    HistoryRecordDto,
+    HistoryFiltersDto,
+    HistoryFilterOptionsDto,
+)
 
 
 @runtime_checkable
 class HistoryApi(Protocol):
+    """Контракт доступа к истории реконструкций."""
 
     def list_records(
         self,
-        filters: dict[str, Any] | None = None,
-    ) -> list[dict[str, Any]]:
+        filters: HistoryFiltersDto | None = None,
+    ) -> list[HistoryRecordDto]:
+        """Возвращает отфильтрованные записи истории.
+
+        При отсутствии фильтров возвращает все записи,
+        отсортированные от новых к старым.
+        """
         ...
 
     def get_filter_options(
         self,
-    ) -> dict[str, list[str]]:
+    ) -> HistoryFilterOptionsDto:
+        """Возвращает доступные статусы, даты и сортировки."""
         ...
 
     def get_record(
         self,
         record_id: str,
-    ) -> dict[str, Any] | None:
+    ) -> HistoryRecordDto | None:
+        """Возвращает запись по ID или None."""
         ...
 
     def delete_record(
         self,
         record_id: str,
     ) -> bool:
+        """Удаляет запись и связанные с ней результаты.
+
+        Возвращает True при успешном удалении.
+        Возвращает False, если запись не существует.
+        """
         ...

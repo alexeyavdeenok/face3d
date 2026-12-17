@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from face3d.application.api.generation_api import GenerationResult
+from face3d.domain.enums import JobStatus
+from face3d.application.dto.generation_dto import GenerationResultDto
 
 
 class GenerationStatus(str, Enum):
@@ -14,13 +15,20 @@ class GenerationStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+RESULT_STATUS_MAP = {
+    JobStatus.DONE: GenerationStatus.SUCCESS,
+    JobStatus.FAILED: GenerationStatus.ERROR,
+    JobStatus.CANCELLED: GenerationStatus.CANCELLED,
+}
+
+
 @dataclass
 class MainScreenStore:
     photo_urls: list[str] = field(default_factory=list)
     selected_photo_index: int = -1
 
     status: GenerationStatus = GenerationStatus.IDLE
-    result: GenerationResult | None = None
+    result: GenerationResultDto | None = None
 
     lightbox_open: bool = False
     crop_mode: bool = False
@@ -48,14 +56,13 @@ class MainScreenStore:
 
     def set_photos(self, photos: list[str]) -> None:
         selected = self.selected_photo
-
         self.photo_urls = list(photos)
 
         if not self.photo_urls:
             self.selected_photo_index = -1
             self.close_lightbox()
 
-        elif selected in self.photo_urls:
+        elif selected is not None and selected in self.photo_urls:
             self.selected_photo_index = self.photo_urls.index(selected)
 
         else:
@@ -100,11 +107,11 @@ class MainScreenStore:
 
     def finish_generation(
         self,
-        result: GenerationResult,
+        result: GenerationResultDto,
     ) -> None:
-        status = GenerationStatus(result["status"])
+        status = RESULT_STATUS_MAP[result.status]
 
-        self.result = dict(result)
+        self.result = result
         self.status = status
 
     def clear_result(self) -> None:

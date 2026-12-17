@@ -1,13 +1,28 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from copy import deepcopy
 from typing import Any
 
-from face3d.composition.container import Container
+from face3d.domain.enums import JobStatus
 
-from face3d.application.api.generation_api import (
-    GenerationResult,
+from face3d.application.api.generation_api import GenerationApi
+from face3d.application.api.settings_api import SettingsApi
+from face3d.application.api.history_api import HistoryApi
+from face3d.application.api.preview_api import PreviewApi
+from face3d.application.api.export_api import ExportApi
+
+from face3d.application.dto.generation_dto import (
+    CropRectDto,
+    GenerationRequestDto,
+    GenerationResultDto,
+)
+
+from face3d.application.dto.history_dto import HistoryRecordDto
+from face3d.application.dto.export_dto import ExportStatus
+
+from face3d.ui.mappers.settings_mapper import (
+    setting_value_from_qml,
+    settings_to_generation_parameters,
 )
 
 from face3d.ui.state.main_screen_store import (
@@ -31,7 +46,11 @@ class GenerationPresenter:
     def __init__(
         self,
         view: GenerationViewInterface,
-        container: Container,
+        generation_api: GenerationApi,
+        settings_api: SettingsApi,
+        history_api: HistoryApi,
+        preview_api: PreviewApi,
+        export_api: ExportApi,
         executor: GenerationExecutor,
         screen_store: MainScreenStore,
         settings_store: SettingsStore,
@@ -40,7 +59,13 @@ class GenerationPresenter:
     ) -> None:
 
         self._view = view
-        self._container = container
+
+        self._generation_api = generation_api
+        self._settings_api = settings_api
+        self._history_api = history_api
+        self._preview_api = preview_api
+        self._export_api = export_api
+
         self._executor = executor
 
         self._screen = screen_store
@@ -49,16 +74,22 @@ class GenerationPresenter:
         self._navigate_to_history = navigate_to_history
         self._save_state = save_state
 
-        self._last_photos: list[str] = []
-        self._last_settings: list[dict[str, Any]] = []
+        self._last_request: GenerationRequestDto | None = None
 
-        self._pending_export_record: dict[str, Any] | None = None
+        self._pending_export_record: (
+            HistoryRecordDto | None
+        ) = None
+
+    # ==========================================
+    # Инициализация
+    # ==========================================
 
     def initialize(self) -> None:
         try:
             self._settings.set_items(
-                self._container.settings_api.get_settings()
+                self._settings_api.get_settings()
             )
+
         except Exception as exc:
             self._view.show_error(str(exc))
 
@@ -75,23 +106,24 @@ class GenerationPresenter:
 
         try:
             self._save_state()
+
         except Exception as exc:
             self._view.show_error(
                 f"Не удалось сохранить состояние: {exc}"
             )
 
-    # ----------------------------------------
+    # ==========================================
     # Фотографии
-    # ----------------------------------------
+    # ==========================================
 
     def add_photos(self, sources: list[str]) -> None:
         if self._screen.is_running:
             return
 
         try:
-            photos = self._container.generation_api.add_photos(
-                self._screen.photo_urls,
-                sources,
+            photos = self._generation_api.add_photos(
+                list(self._screen.photo_urls),
+                list(sources),
             )
 
             self._screen.set_photos(photos)
@@ -110,8 +142,8 @@ class GenerationPresenter:
         target = self._screen.photo_urls[index]
 
         try:
-            photos = self._container.generation_api.remove_photo(
-                self._screen.photo_urls,
+            photos = self._generation_api.remove_photo(
+                list(self._screen.photo_urls),
                 target,
             )
 
@@ -130,9 +162,9 @@ class GenerationPresenter:
         if self._screen.select_photo(index):
             self._state_changed()
 
-    # ----------------------------------------
+    # ==========================================
     # Lightbox
-    # ----------------------------------------
+    # ==========================================
 
     def open_photo(self, index: int) -> None:
         if self._screen.open_lightbox(index):
@@ -147,9 +179,9 @@ class GenerationPresenter:
             self._screen.selected_photo_index
         )
 
-    # ----------------------------------------
+    # ==========================================
     # Кадрирование
-    # ----------------------------------------
+    # ==========================================
 
     def start_crop(self) -> None:
         if self._screen.is_running:
@@ -187,9 +219,20 @@ class GenerationPresenter:
         index = self._screen.selected_photo_index
 
         try:
-            cropped = self._container.generation_api.crop_photo(
+            rect = (
+                CropRectDto(
+                    x=float(crop_rect["x"]),
+                    y=float(crop_rect["y"]),
+                    width=float(crop_rect["width"]),
+                    height=float(crop_rect["height"]),
+                )
+                if crop_rect
+                else None
+            )
+
+            cropped = self._generation_api.crop_photo(
                 target,
-                crop_rect,
+                rect,
             )
 
             photos = list(self._screen.photo_urls)
@@ -205,9 +248,9 @@ class GenerationPresenter:
         except Exception as exc:
             self._view.show_error(str(exc))
 
-    # ----------------------------------------
+    # ==========================================
     # Настройки
-    # ----------------------------------------
+    # ==========================================
 
     def update_setting(
         self,
@@ -219,9 +262,21 @@ class GenerationPresenter:
             return
 
         try:
-            items = self._container.settings_api.update_setting(
-                key,
+            setting = self._settings.get_item(key)
+
+            if setting is None:
+                raise KeyError(
+                    f"Настройка не найдена: {key}"
+                )
+
+            normalized_value = setting_value_from_qml(
+                setting,
                 value,
+            )
+
+            items = self._settings_api.update_setting(
+                key,
+                normalized_value,
             )
 
             self._settings.set_items(items)
@@ -236,7 +291,7 @@ class GenerationPresenter:
             return
 
         try:
-            items = self._container.settings_api.reset_settings()
+            items = self._settings_api.reset_settings()
 
             self._settings.set_items(items)
             self._render()
@@ -244,9 +299,9 @@ class GenerationPresenter:
         except Exception as exc:
             self._view.show_error(str(exc))
 
-    # ----------------------------------------
+    # ==========================================
     # Генерация
-    # ----------------------------------------
+    # ==========================================
 
     def generate(self) -> None:
         if not self._screen.can_generate:
@@ -255,16 +310,22 @@ class GenerationPresenter:
         if self._executor.is_running:
             return
 
-        self._last_photos = list(
-            self._screen.photo_urls
-        )
+        try:
+            request = GenerationRequestDto(
+                photo_urls=tuple(
+                    self._screen.photo_urls
+                ),
+                parameters=settings_to_generation_parameters(
+                    self._settings.snapshot()
+                ),
+            )
 
-        self._last_settings = self._settings.snapshot()
+            self._last_request = request
 
-        self._start_generation(
-            self._last_photos,
-            self._last_settings,
-        )
+            self._start_generation(request)
+
+        except Exception as exc:
+            self._view.show_error(str(exc))
 
     def retry_generation(self) -> None:
         if self._screen.is_running:
@@ -276,31 +337,34 @@ class GenerationPresenter:
         if self._screen.status != GenerationStatus.ERROR:
             return
 
-        if not self._last_photos:
+        request = self._last_request
+
+        if request is None:
             return
 
-        # Восстанавливаем входные фотографии
-        # предыдущей попытки.
-        self._screen.set_photos(self._last_photos)
+        if not request.photo_urls:
+            return
 
-        self._start_generation(
-            self._last_photos,
-            self._last_settings,
+        self._screen.set_photos(
+            list(request.photo_urls)
         )
+
+        self._start_generation(request)
 
     def _start_generation(
         self,
-        photos: list[str],
-        settings: list[dict[str, Any]],
+        request: GenerationRequestDto,
     ) -> None:
 
         self._screen.begin_generation()
+
+        self._pending_export_record = None
+
         self._render()
 
         try:
             self._executor.start(
-                photos=list(photos),
-                settings=deepcopy(settings),
+                request=request,
                 on_finished=self._on_generation_finished,
                 on_error=self._on_generation_error,
             )
@@ -320,7 +384,7 @@ class GenerationPresenter:
 
     def _on_generation_finished(
         self,
-        result: GenerationResult,
+        result: GenerationResultDto,
     ) -> None:
 
         self._screen.finish_generation(result)
@@ -331,25 +395,22 @@ class GenerationPresenter:
         message: str,
     ) -> None:
 
-        result: GenerationResult = {
-            "status": "error",
-            "record_id": None,
-            "info_text": message,
-            "preview_url": None,
-            "model_path": None,
-            "error_code": "UNEXPECTED_ERROR",
-        }
+        result = GenerationResultDto(
+            status=JobStatus.FAILED,
+            info_text=message,
+            error_code="UNEXPECTED_ERROR",
+        )
 
         self._screen.finish_generation(result)
         self._state_changed()
 
-    # ----------------------------------------
-    # Работа с результатом
-    # ----------------------------------------
+    # ==========================================
+    # Получение результата
+    # ==========================================
 
     def _get_result_record(
         self,
-    ) -> dict[str, Any] | None:
+    ) -> HistoryRecordDto | None:
 
         if self._screen.status != GenerationStatus.SUCCESS:
             return None
@@ -359,12 +420,12 @@ class GenerationPresenter:
         if result is None:
             return None
 
-        record_id = result.get("record_id")
+        record_id = result.record_id
 
         if record_id is None:
             return None
 
-        record = self._container.history_api.get_record(
+        record = self._history_api.get_record(
             record_id
         )
 
@@ -372,29 +433,46 @@ class GenerationPresenter:
             self._view.show_error(
                 "Результат реконструкции не найден."
             )
+            return None
+
+        if record.status != JobStatus.DONE:
+            self._view.show_error(
+                "Результат реконструкции недоступен."
+            )
+            return None
 
         return record
+
+    # ==========================================
+    # Просмотр результата
+    # ==========================================
 
     def view_result(self) -> None:
         try:
             record = self._get_result_record()
 
             if record is not None:
-                self._container.preview_api.open_record_preview(
+                self._preview_api.open_record_preview(
                     record
                 )
 
         except Exception as exc:
             self._view.show_error(str(exc))
 
+    # ==========================================
+    # Экспорт
+    # ==========================================
+
     def export_result(self) -> None:
+        self._pending_export_record = None
+
         try:
             record = self._get_result_record()
 
             if record is None:
                 return
 
-            self._pending_export_record = deepcopy(record)
+            self._pending_export_record = record
 
             self._view.request_export_path(record)
 
@@ -405,7 +483,11 @@ class GenerationPresenter:
     def cancel_export(self) -> None:
         self._pending_export_record = None
 
-    def confirm_export(self, target_path: str) -> None:
+    def confirm_export(
+        self,
+        target_path: str,
+    ) -> None:
+
         record = self._pending_export_record
         self._pending_export_record = None
 
@@ -413,27 +495,47 @@ class GenerationPresenter:
             return
 
         try:
-            current_record = self._container.history_api.get_record(
-                str(record["id"])
+            current_record = self._history_api.get_record(
+                record.id
             )
 
             if current_record is None:
-                raise RuntimeError("Результат был удалён.")
+                raise RuntimeError(
+                    "Результат был удалён."
+                )
 
-            result = self._container.export_api.export_record(
+            if current_record.status != JobStatus.DONE:
+                raise RuntimeError(
+                    "Результат реконструкции недоступен."
+                )
+
+            result = self._export_api.export_record(
                 current_record,
                 target_path,
             )
 
-            if result["status"] != "ok":
-                raise RuntimeError("Не удалось экспортировать модель.")
+            if result.status == ExportStatus.CANCELLED:
+                return
+
+            if (
+                result.status != ExportStatus.SUCCESS
+                or not result.path
+            ):
+                raise RuntimeError(
+                    result.info_text
+                    or "Не удалось экспортировать модель."
+                )
 
             self._view.show_message(
-                f"Экспорт завершён: {result['path']}"
+                f"Экспорт завершён: {result.path}"
             )
 
         except Exception as exc:
             self._view.show_error(str(exc))
+
+    # ==========================================
+    # Удаление результата
+    # ==========================================
 
     def delete_result(self) -> None:
         if self._screen.is_running:
@@ -445,8 +547,8 @@ class GenerationPresenter:
             if record is None:
                 return
 
-            deleted = self._container.history_api.delete_record(
-                str(record["id"])
+            deleted = self._history_api.delete_record(
+                record.id
             )
 
             if not deleted:
@@ -463,9 +565,9 @@ class GenerationPresenter:
         except Exception as exc:
             self._view.show_error(str(exc))
 
-    # ----------------------------------------
+    # ==========================================
     # Навигация
-    # ----------------------------------------
+    # ==========================================
 
     def open_history(self) -> None:
         if self._screen.is_running:

@@ -108,7 +108,11 @@ def main() -> int:
 
     generation_presenter = GenerationPresenter(
         view=generation_view,
-        container=container,
+        generation_api=container.generation_api,
+        settings_api=container.settings_api,
+        history_api=container.history_api,
+        preview_api=container.preview_api,
+        export_api=container.export_api,
         executor=generation_executor,
         screen_store=main_screen_store,
         settings_store=settings_store,
@@ -122,7 +126,9 @@ def main() -> int:
 
     history_presenter = HistoryPresenter(
         view=history_view,
-        container=container,
+        history_api=container.history_api,
+        preview_api=container.preview_api,
+        export_api=container.export_api,
         store=history_screen_store,
     )
 

@@ -1,23 +1,50 @@
 from collections.abc import Callable
-from typing import Any, Protocol
+from typing import Protocol, runtime_checkable
 
-from face3d.application.api.generation_api import GenerationResult
+from face3d.application.dto.generation_dto import (
+    GenerationRequestDto,
+    GenerationResultDto,
+)
 
 
+GenerationFinishedCallback = Callable[
+    [GenerationResultDto],
+    None,
+]
+
+GenerationErrorCallback = Callable[
+    [str],
+    None,
+]
+
+
+@runtime_checkable
 class GenerationExecutor(Protocol):
-
-    def start(
-        self,
-        photos: list[str],
-        settings: list[dict[str, Any]],
-        on_finished: Callable[[GenerationResult], None],
-        on_error: Callable[[str], None],
-    ) -> None:
-        ...
-
-    def cancel(self) -> None:
-        ...
+    """Контракт исполнителя реконструкции."""
 
     @property
     def is_running(self) -> bool:
+        """Выполняется ли операция."""
+        ...
+
+    def start(
+        self,
+        request: GenerationRequestDto,
+        on_finished: GenerationFinishedCallback,
+        on_error: GenerationErrorCallback,
+    ) -> None:
+        """Запускает реконструкцию.
+
+        После завершения вызывает один из callbacks:
+        on_finished или on_error.
+
+        Повторный запуск во время выполнения запрещён.
+        """
+        ...
+
+    def cancel(self) -> None:
+        """Запрашивает отмену текущей операции.
+
+        Метод не должен блокировать вызывающий поток.
+        """
         ...
