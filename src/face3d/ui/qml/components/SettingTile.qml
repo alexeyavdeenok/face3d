@@ -19,6 +19,7 @@ Item {
     property real sliderValue: 85
     property real sliderFrom: 0
     property real sliderTo: 100
+    property real sliderStep: 0
 
     // Выпадающий список
     property var options: ["Первый", "Второй", "Третий"]
@@ -152,13 +153,23 @@ Item {
         spacing: 16
         visible: root.variant === "slider"
 
-        Text {
-            text: root.title
-            color: Styles.Colors.black
-            font.pixelSize: Math.max(15, Math.min(20, Math.round(root.width * 0.065)))
+        RowLayout {
             Layout.fillWidth: true
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
+
+            Text {
+                text: root.title
+                color: Styles.Colors.black
+                font.pixelSize: Math.max(15, Math.min(20, Math.round(root.width * 0.065)))
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+            }
+
+            Text {
+                text: Number(root.sliderValue).toFixed(2)
+                color: Styles.Colors.primary
+                font.pixelSize: 13
+            }
         }
 
         Slider {
@@ -167,6 +178,7 @@ Item {
             Layout.preferredHeight: 24
             from: root.sliderFrom
             to: root.sliderTo
+            stepSize: root.sliderStep
             value: root.sliderValue
             padding: 0
             live: true

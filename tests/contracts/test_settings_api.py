@@ -81,6 +81,27 @@ def test_setting_keys_are_not_empty(
     )
 
 
+def test_reconstruction_settings_include_depth_jump_default(
+    api_container,
+):
+    settings = {
+        setting.key: setting
+        for setting in api_container.settings_api.get_settings()
+    }
+
+    assert settings["max_depth_jump"].value == 0.1
+    assert {
+        "mesh_stride",
+        "focal_length_px",
+        "hfov_deg",
+        "depth_range",
+        "min_face_pixels",
+        "brightness",
+        "contrast",
+        "gamma",
+    }.issubset(settings)
+
+
 def test_switch_settings_have_boolean_values(
     api_container,
 ):

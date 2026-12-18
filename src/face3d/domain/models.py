@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from math import isfinite
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -32,16 +33,48 @@ class ReconstructionConfig:
 
     depth_mode: DepthMode = DepthMode.RELATIVE
     mesh_stride: int = 2
-    max_depth_jump: float = 0.05
+    max_depth_jump: float | None = None
     focal_length_px: Optional[float] = None
+    hfov_deg: float = 70.0
+    depth_range: float = 0.6
+    min_face_pixels: int = 100
+    brightness: float = 0.4
+    contrast: float = 1.3
+    gamma: float = 1.1
 
     def __post_init__(self) -> None:
-        if self.mesh_stride < 1:
+        if (
+            isinstance(self.mesh_stride, bool)
+            or not isinstance(self.mesh_stride, int)
+            or self.mesh_stride < 1
+        ):
             raise ValueError("mesh_stride должен быть >= 1")
-        if self.max_depth_jump < 0:
+        if self.max_depth_jump is not None and (
+            not isfinite(self.max_depth_jump)
+            or self.max_depth_jump < 0
+        ):
             raise ValueError("max_depth_jump должен быть >= 0")
-        if self.focal_length_px is not None and self.focal_length_px <= 0:
+        if self.focal_length_px is not None and (
+            not isfinite(self.focal_length_px)
+            or self.focal_length_px <= 0
+        ):
             raise ValueError("focal_length_px должен быть > 0")
+        if not isfinite(self.hfov_deg) or not 0 < self.hfov_deg < 180:
+            raise ValueError("hfov_deg должен быть между 0 и 180")
+        if not isfinite(self.depth_range) or self.depth_range < 0:
+            raise ValueError("depth_range должен быть >= 0")
+        if (
+            isinstance(self.min_face_pixels, bool)
+            or not isinstance(self.min_face_pixels, int)
+            or self.min_face_pixels < 1
+        ):
+            raise ValueError("min_face_pixels должен быть >= 1")
+        if not isfinite(self.brightness) or self.brightness < 0:
+            raise ValueError("brightness должен быть >= 0")
+        if not isfinite(self.contrast) or self.contrast <= 0:
+            raise ValueError("contrast должен быть > 0")
+        if not isfinite(self.gamma) or self.gamma <= 0:
+            raise ValueError("gamma должен быть > 0")
 
 
 # --- Результаты инференса -----------------------------------------------

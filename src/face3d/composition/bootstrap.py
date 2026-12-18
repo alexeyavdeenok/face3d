@@ -1,3 +1,5 @@
+import os
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +13,26 @@ from face3d.composition.container import Container
 
 from face3d.ui.mocks.record_storage import (
     MockRecordStorage,
+)
+
+from face3d.infrastructure.export.local_export_api import (
+    LocalExportApi,
+)
+
+from face3d.infrastructure.inference.local_backend import (
+    LocalFaceReconstruction,
+)
+
+from face3d.infrastructure.inference.local_generation_api import (
+    LocalGenerationApi,
+)
+
+from face3d.infrastructure.inference.mediapipe_mesh_reconstructor import (
+    MediaPipeFaceMeshReconstructor,
+)
+
+from face3d.infrastructure.inference.onnx_depth_model import (
+    OnnxFaceDepthModel,
 )
 
 from face3d.ui.mocks.apis import (
@@ -157,3 +179,58 @@ def build_mock_container(
 
         ui_state_api=MockUiStateApi(),
     )
+
+
+def build_local_container() -> Container:
+    """Builds the application with local model inference enabled."""
+    inference_dir = (
+        Path(__file__).resolve().parents[1]
+        / "infrastructure"
+        / "inference"
+    )
+    assets_dir = inference_dir / "assets"
+    depth_model = OnnxFaceDepthModel(
+        assets_dir / "face_depth_model.onnx"
+    )
+    mesh_reconstructor = MediaPipeFaceMeshReconstructor(
+        assets_dir / "face_landmarker.task"
+    )
+    backend = LocalFaceReconstruction(
+        depth_model=depth_model,
+        mesh_reconstructor=mesh_reconstructor,
+    )
+    storage = MockRecordStorage()
+
+    return Container(
+        generation_api=LocalGenerationApi(
+            backend=backend,
+            mesh_reconstructor=mesh_reconstructor,
+            storage=storage,
+            output_dir=_application_data_dir() / "output",
+        ),
+        settings_api=MockSettingsApi(),
+        history_api=MockHistoryApi(storage=storage),
+        preview_api=MockPreviewApi(),
+        export_api=LocalExportApi(),
+        ui_state_api=MockUiStateApi(),
+    )
+
+
+def _application_data_dir() -> Path:
+    if os.name == "nt":
+        base_dir = Path(
+            os.environ.get(
+                "LOCALAPPDATA",
+                str(Path.home() / "AppData" / "Local"),
+            )
+        )
+    elif sys.platform == "darwin":
+        base_dir = Path.home() / "Library" / "Application Support"
+    else:
+        base_dir = Path(
+            os.environ.get(
+                "XDG_DATA_HOME",
+                str(Path.home() / ".local" / "share"),
+            )
+        )
+    return base_dir / "Face3D"

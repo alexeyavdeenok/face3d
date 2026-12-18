@@ -17,9 +17,18 @@ from face3d.application.dto.export_dto import (
     ExportStatus,
 )
 
+from face3d.application.dto.settings_dto import (
+    ComboOptionDto,
+    ComboSettingDto,
+)
+
 from face3d.application.dto.ui_state_dto import (
     UiStateDto,
     UiRoute,
+)
+
+from face3d.ui.mocks.apis import (
+    MockSettingsApi,
 )
 
 from face3d.composition.bootstrap import (
@@ -291,17 +300,17 @@ def test_settings_update():
     container = build_mock_container()
 
     items = container.settings_api.update_setting(
-        "strength",
-        25.0,
+        "max_depth_jump",
+        0.025,
     )
 
     setting = next(
         item
         for item in items
-        if item.key == "strength"
+        if item.key == "max_depth_jump"
     )
 
-    assert setting.value == 25.0
+    assert setting.value == 0.025
 
 
 def test_settings_reset():
@@ -310,8 +319,8 @@ def test_settings_reset():
     defaults = container.settings_api.get_settings()
 
     container.settings_api.update_setting(
-        "strength",
-        10.0,
+        "max_depth_jump",
+        0.02,
     )
 
     restored = container.settings_api.reset_settings()
@@ -330,11 +339,19 @@ def test_unknown_setting():
 
 
 def test_invalid_combo_value():
-    container = build_mock_container()
+    combo = ComboSettingDto(
+        key="mode",
+        title="Mode",
+        options=(
+            ComboOptionDto(value="one", title="One"),
+            ComboOptionDto(value="two", title="Two"),
+        ),
+        value="one",
+    )
 
     with pytest.raises(ValueError):
-        container.settings_api.update_setting(
-            "mode",
+        MockSettingsApi._update_item(
+            combo,
             "unknown",
         )
 

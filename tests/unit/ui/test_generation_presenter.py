@@ -245,7 +245,20 @@ def test_generation_uses_typed_request():
         "file:///photo.jpg",
     )
 
-    assert len(request.parameters) == 4
+    assert {
+        parameter.key
+        for parameter in request.parameters
+    } == {
+        "mesh_stride",
+        "max_depth_jump",
+        "focal_length_px",
+        "hfov_deg",
+        "depth_range",
+        "min_face_pixels",
+        "brightness",
+        "contrast",
+        "gamma",
+    }
 
 
 def test_retry_uses_previous_parameters():
@@ -256,7 +269,7 @@ def test_retry_uses_previous_parameters():
     presenter.add_photos(["file:///photo.jpg"])
     presenter.generate()
 
-    presenter.update_setting("strength", 20)
+    presenter.update_setting("max_depth_jump", 0.02)
     presenter.retry_generation()
 
     assert len(executor.calls) == 2
@@ -264,12 +277,12 @@ def test_retry_uses_previous_parameters():
     assert executor.calls[0] == executor.calls[1]
 
 
-def test_combo_setting_uses_stable_value():
+def test_generation_uses_updated_reconstruction_setting():
     presenter, _, _, _, executor, _ = (
         create_presenter()
     )
 
-    presenter.update_setting("mode", 1)
+    presenter.update_setting("hfov_deg", 90)
 
     presenter.add_photos(["file:///photo.jpg"])
     presenter.generate()
@@ -279,7 +292,7 @@ def test_combo_setting_uses_stable_value():
         for parameter in executor.calls[0].parameters
     }
 
-    assert parameters["mode"] == "mode_2"
+    assert parameters["hfov_deg"] == 90
 
 
 def test_invalid_setting_reports_error():
@@ -287,7 +300,7 @@ def test_invalid_setting_reports_error():
         create_presenter()
     )
 
-    presenter.update_setting("mode", 999)
+    presenter.update_setting("max_depth_jump", "invalid")
 
     assert view.errors
 
