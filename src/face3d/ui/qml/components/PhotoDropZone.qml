@@ -4,7 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Effects
 
-import styles
+import "../styles"
 
 Item {
     id: root

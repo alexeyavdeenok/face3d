@@ -28,7 +28,6 @@ from face3d.application.dto.settings_dto import (
     SettingValue,
     SwitchSettingDto,
     SliderSettingDto,
-    ComboOptionDto,
     ComboSettingDto,
 )
 
@@ -290,44 +289,68 @@ class MockSettingsApi:
     def __init__(self) -> None:
 
         self._defaults: tuple[SettingDto, ...] = (
-            SwitchSettingDto(
-                key="detail",
-                title="Настройка",
-                value=True,
-            ),
-
             SliderSettingDto(
-                key="strength",
-                title="Настройка",
-                value=75.0,
+                key="mesh_stride",
+                title="Шаг сетки",
+                value=2.0,
+                minimum=1.0,
+                maximum=8.0,
+            ),
+            SliderSettingDto(
+                key="max_depth_jump",
+                title="Максимальный перепад глубины",
+                value=0.1,
                 minimum=0.0,
-                maximum=100.0,
+                maximum=0.2,
             ),
-
-            ComboSettingDto(
-                key="mode",
-                title="Настройка",
-                options=(
-                    ComboOptionDto(
-                        value="mode_1",
-                        title="Режим 1",
-                    ),
-                    ComboOptionDto(
-                        value="mode_2",
-                        title="Режим 2",
-                    ),
-                    ComboOptionDto(
-                        value="mode_3",
-                        title="Режим 3",
-                    ),
-                ),
-                value="mode_1",
+            SliderSettingDto(
+                key="focal_length_px",
+                title="Фокусное расстояние (0 — авто)",
+                value=0.0,
+                minimum=0.0,
+                maximum=1000.0,
             ),
-
-            SwitchSettingDto(
-                key="smooth",
-                title="Настройка",
-                value=False,
+            SliderSettingDto(
+                key="hfov_deg",
+                title="Угол обзора камеры, °",
+                value=70.0,
+                minimum=30.0,
+                maximum=120.0,
+            ),
+            SliderSettingDto(
+                key="depth_range",
+                title="Диапазон глубины",
+                value=0.6,
+                minimum=0.1,
+                maximum=1.5,
+            ),
+            SliderSettingDto(
+                key="min_face_pixels",
+                title="Минимальная площадь маски",
+                value=100.0,
+                minimum=10.0,
+                maximum=1000.0,
+            ),
+            SliderSettingDto(
+                key="brightness",
+                title="Яркость вершин",
+                value=0.4,
+                minimum=0.1,
+                maximum=1.0,
+            ),
+            SliderSettingDto(
+                key="contrast",
+                title="Контраст вершин",
+                value=1.3,
+                minimum=0.5,
+                maximum=2.5,
+            ),
+            SliderSettingDto(
+                key="gamma",
+                title="Гамма вершин",
+                value=1.1,
+                minimum=0.5,
+                maximum=2.0,
             ),
         )
 

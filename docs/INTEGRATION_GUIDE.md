@@ -20,12 +20,16 @@
 - Qt Quick / QML.
 - NumPy.
 - Pillow.
+- ONNX Runtime.
+- MediaPipe Tasks.
+- OpenCV.
+- Trimesh.
 - Pytest.
 - pytest-qt.
 - pytest-cov.
 
-Конкретный ML-фреймворк определяется реализацией
-модели реконструкции.
+Локальная реконструкция использует ONNX Runtime, MediaPipe Tasks,
+OpenCV и Trimesh.
 
 Целевые платформы:
 
@@ -35,7 +39,26 @@
 Поддержка платформ должна подтверждаться тестированием
 на соответствующих операционных системах.
 
-## 3. Архитектура проекта
+## 3. Локальная реконструкция лица
+
+При обычном запуске приложение использует `build_local_container`.
+`OnnxFaceDepthModel` и `MediaPipeFaceMeshReconstructor` реализуют отдельные
+доменные интерфейсы; `LocalFaceReconstruction` оркестрирует полный пайплайн.
+ONNX-модель глубины загружается при первой генерации, а MediaPipe Face
+Landmarker строит маску границ лица. Реконструкция принимает ровно одну
+локальную фотографию. OBJ и PLY сохраняются в каталоге данных пользователя.
+Файлы моделей входят в каталог инфраструктурного адаптера:
+
+- `src/face3d/infrastructure/inference/assets/face_depth_model.onnx`;
+- `src/face3d/infrastructure/inference/assets/face_landmarker.task`.
+
+Настройки геометрии и цвета передаются из Settings API через generation
+request в `ReconstructionConfig` (stride, перепад глубины, FOV, диапазон
+глубины, порог маски и коррекция яркости/контраста/гаммы).
+
+Для тестов UI без ML-библиотек доступен `build_mock_container`.
+
+## 4. Архитектура проекта
 
 ```text
 src/face3d/
@@ -63,7 +86,7 @@ src/face3d/
 Некоторые инфраструктурные компоненты могут находиться
 на стадии проектирования или реализации.
 
-## 4. Ответственность архитектурных слоёв
+## 5. Ответственность архитектурных слоёв
 
 ### Domain
 

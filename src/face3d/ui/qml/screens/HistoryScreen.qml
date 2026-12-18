@@ -37,10 +37,14 @@ Item {
 
         fileMode: FileDialog.SaveFile
 
-        defaultSuffix: "obj"
+        selectedNameFilter.index: 0
+        defaultSuffix: selectedNameFilter.index === 1
+            ? "ply"
+            : "obj"
 
         nameFilters: [
-            "Wavefront OBJ (*.obj)"
+            "Wavefront OBJ (*.obj)",
+            "Polygon File Format (*.ply)"
         ]
 
         onAccepted: {

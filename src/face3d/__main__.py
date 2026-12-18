@@ -6,7 +6,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
 
-from face3d.composition.bootstrap import build_mock_container
+from face3d.composition.bootstrap import build_local_container
 
 from face3d.ui.adapters.main_view_adapter import MainViewAdapter
 from face3d.ui.adapters.generation_view_adapter import GenerationViewAdapter
@@ -46,11 +46,7 @@ def main() -> int:
     # Application API
     # ==========================================
 
-    container = build_mock_container(
-        force_error=False,
-        generation_delay=3.0,
-        seed_history=True,
-    )
+    container = build_local_container()
 
     # ==========================================
     # Хранилища состояния

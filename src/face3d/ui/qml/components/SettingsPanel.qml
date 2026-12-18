@@ -65,6 +65,7 @@ Item {
                         sliderValue: modelData.sliderValue ?? 85
                         sliderFrom: modelData.sliderFrom ?? 0
                         sliderTo: modelData.sliderTo ?? 100
+                        sliderStep: modelData.sliderStep ?? 0
                         options: modelData.options ?? ["Первый", "Второй", "Третий"]
                         selectedIndex: modelData.selectedIndex ?? 0
 
