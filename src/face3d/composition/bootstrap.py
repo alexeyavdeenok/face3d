@@ -15,6 +15,10 @@ from face3d.ui.mocks.record_storage import (
     MockRecordStorage,
 )
 
+from face3d.infrastructure.viewing.local_preview_api import (
+    LocalPreviewApi,
+)
+
 from face3d.infrastructure.export.local_export_api import (
     LocalExportApi,
 )
@@ -210,7 +214,7 @@ def build_local_container() -> Container:
         ),
         settings_api=MockSettingsApi(),
         history_api=MockHistoryApi(storage=storage),
-        preview_api=MockPreviewApi(),
+        preview_api=LocalPreviewApi(),
         export_api=LocalExportApi(),
         ui_state_api=MockUiStateApi(),
     )

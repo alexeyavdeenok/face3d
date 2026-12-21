@@ -301,3 +301,4 @@ Wire-контракт между клиентом и ML-сервисом (OpenAP
 ## Лицензия
 
 TBD.
+PYTHONPATH=src python -m face3d
