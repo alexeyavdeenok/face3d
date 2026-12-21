@@ -541,6 +541,27 @@ class GenerationPresenter:
             self._view.show_error(str(exc))
 
     # ==========================================
+    # Новая реконструкция
+    # ==========================================
+
+    def reset_reconstruction(self) -> None:
+        """Очищает текущую работу, сохраняя настройки и историю."""
+        if self._screen.is_running or self._executor.is_running:
+            return
+
+        if self._screen.status not in (
+            GenerationStatus.SUCCESS,
+            GenerationStatus.ERROR,
+        ):
+            return
+
+        self._last_request = None
+        self._pending_export_record = None
+        self._screen.clear_result()
+        self._screen.set_photos([])
+        self._state_changed()
+
+    # ==========================================
     # Удаление результата
     # ==========================================
 

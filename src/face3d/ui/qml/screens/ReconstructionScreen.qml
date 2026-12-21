@@ -401,7 +401,11 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
 
-                spacing: 14
+                readonly property real secondaryWidth: Math.max(
+                    120, Math.min(190, rightColumn.width * 0.25)
+                )
+
+                spacing: root.hasResult && width < 550 ? 8 : 14
 
                 Item {
                     Layout.fillWidth: true
@@ -418,13 +422,7 @@ Item {
                     iconSize: 24
                     iconOnRight: false
 
-                    Layout.preferredWidth: Math.max(
-                        120,
-                        Math.min(
-                            190,
-                            rightColumn.width * 0.25
-                        )
-                    )
+                    Layout.preferredWidth: bottomActions.secondaryWidth
 
                     Layout.preferredHeight: 56
 
@@ -432,6 +430,31 @@ Item {
 
                     onClicked: {
                         root.generationAdapter.openHistory()
+                    }
+                }
+
+                // Сброс текущей реконструкции без удаления записи из истории
+
+                ActButton {
+                    text: "Сбросить"
+                    variant: "secondary"
+                    iconName: "x"
+                    iconSize: 24
+                    iconOnRight: false
+
+                    visible: root.hasResult
+                    enabled: root.hasResult && !root.isRunning
+
+                    Layout.preferredWidth: bottomActions.secondaryWidth
+                    Layout.preferredHeight: 56
+
+                    ToolTip.visible: hovered && visible
+                    ToolTip.delay: 600
+                    ToolTip.text: "Очистить фото и результат. Настройки и история сохранятся."
+
+                    onClicked: {
+                        root.generationAdapter.resetReconstruction()
+                        contentScroll.contentY = contentScroll.originY
                     }
                 }
 

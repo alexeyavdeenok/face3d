@@ -174,6 +174,11 @@ class GenerationViewAdapter(QObject):
     # ----------------------------------------
 
     @Slot()
+    def resetReconstruction(self) -> None:
+        if self._presenter:
+            self._presenter.reset_reconstruction()
+
+    @Slot()
     def viewResult(self) -> None:
         if self._presenter:
             self._presenter.view_result()
