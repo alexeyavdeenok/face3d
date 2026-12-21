@@ -243,6 +243,12 @@ class GenerationPresenter:
 
             self._screen.crop_mode = False
 
+            if cropped != target:
+                # Старый результат и повтор не должны возвращать прежнее фото.
+                self._last_request = None
+                self._pending_export_record = None
+                self._screen.clear_result()
+
             self._state_changed()
 
         except Exception as exc:
@@ -345,9 +351,10 @@ class GenerationPresenter:
         if not request.photo_urls:
             return
 
-        self._screen.set_photos(
-            list(request.photo_urls)
-        )
+        # После удаления обрезанного кадра нельзя вернуть его старым запросом.
+        if tuple(self._screen.photo_urls) != request.photo_urls:
+            self.generate()
+            return
 
         self._start_generation(request)
 

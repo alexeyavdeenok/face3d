@@ -518,8 +518,8 @@ Item {
             root.generationAdapter.cancelCrop()
         }
 
-        onCropConfirmed: function(targetUrl) {
-            root.generationAdapter.confirmCrop({})
+        onCropConfirmed: function(cropRect) {
+            root.generationAdapter.confirmCrop(cropRect)
         }
 
         onDeleteRequested: function(targetUrl) {

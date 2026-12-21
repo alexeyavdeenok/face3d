@@ -7,9 +7,12 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import monotonic
 from typing import Protocol
 from urllib.parse import unquote, urlsplit
+
+from PIL import Image, ImageOps
 
 from face3d.application.dto.generation_dto import (
     CropRectDto,
@@ -51,6 +54,9 @@ class LocalGenerationApi:
         self._mesh_reconstructor = mesh_reconstructor
         self._storage = storage
         self._output_dir = Path(output_dir)
+        # История живёт до закрытия приложения и ссылается на эти же снимки.
+        self._crop_dir: TemporaryDirectory | None = None
+        self._crop_sources: dict[str, Path] = {}
 
     def add_photos(
         self,
@@ -58,9 +64,18 @@ class LocalGenerationApi:
         new_sources: list[str],
     ) -> list[str]:
         result = list(current_photos)
+        # Вернуть оригинал можно, только убрав его обрезанную копию из списка.
+        cropped_sources = {
+            self._crop_sources[url]
+            for url in current_photos
+            if url in self._crop_sources
+        }
         for source in new_sources:
-            if source and source not in result:
-                result.append(source)
+            if not source or source in result:
+                continue
+            if cropped_sources and _photo_path(source).resolve() in cropped_sources:
+                continue
+            result.append(source)
         return result
 
     def remove_photo(
@@ -75,7 +90,41 @@ class LocalGenerationApi:
         target: str,
         crop_rect: CropRectDto | None = None,
     ) -> str:
-        return target
+        if crop_rect is None:
+            return target
+
+        try:
+            source = _photo_path(target)
+            with Image.open(source) as opened:
+                # Соответствует autoTransform в окне просмотра.
+                image = ImageOps.exif_transpose(opened)
+                width, height = image.size
+                # Округляем размер один раз, чтобы квадрат не потерял пиксель.
+                w = min(width, round(crop_rect.width * width))
+                h = min(height, round(crop_rect.height * height))
+                if w < 1 or h < 1:
+                    raise ValueError("Выберите область большего размера.")
+                left = min(width - w, round(crop_rect.x * width))
+                top = min(height - h, round(crop_rect.y * height))
+                box = (left, top, left + w, top + h)
+                cropped = image.crop(box).convert("RGB")
+                cropped.info.clear()
+
+            if self._crop_dir is None:
+                self._crop_dir = TemporaryDirectory(prefix="face3d-crops-")
+
+            with NamedTemporaryFile(
+                dir=self._crop_dir.name, suffix=".png", delete=False
+            ) as output:
+                cropped.save(output, format="PNG", compress_level=1)
+
+            url = Path(output.name).resolve().as_uri()
+            self._crop_sources[url] = self._crop_sources.get(target, source.resolve())
+            return url
+        except (OSError, Image.DecompressionBombError) as exc:
+            raise ValueError(
+                "Не удалось обрезать фотографию. Проверьте файл и место на диске."
+            ) from exc
 
     def start_generation(
         self,
@@ -119,7 +168,7 @@ class LocalGenerationApi:
                 return self._cancelled_result()
 
             self._output_dir.mkdir(parents=True, exist_ok=True)
-            base_name = photo_path.stem
+            base_name = self._crop_sources.get(request.photo_urls[0], photo_path).stem
             obj_path = self._output_dir / f"{base_name}_{record_id}_face.obj"
             ply_path = self._output_dir / f"{base_name}_{record_id}_face.ply"
             self._mesh_reconstructor.export_mesh(
