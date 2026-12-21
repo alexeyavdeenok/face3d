@@ -3,10 +3,8 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from collections.abc import Sequence
 from datetime import datetime, timezone
 from io import BytesIO
-from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import monotonic
@@ -16,19 +14,17 @@ from PIL import Image, ImageOps
 
 from face3d.application.dto.generation_dto import (
     CropRectDto,
-    GenerationParameterDto,
     GenerationRequestDto,
     GenerationResultDto,
 )
 from face3d.application.services.history_service import HistoryRepository
+from face3d.config.reconstruction_settings import ReconstructionSettings
 from face3d.domain.contracts import (
     FaceMeshReconstructorInterface,
     FaceReconstructionInterface,
 )
 from face3d.domain.enums import JobStatus
 from face3d.domain.errors import CancelledError, Face3DError, PersistenceError
-from face3d.domain.models import ReconstructionConfig
-from face3d.application.dto.settings_dto import SettingValue
 
 
 _logger = logging.getLogger(__name__)
@@ -43,11 +39,13 @@ class LocalGenerationApi:
         mesh_reconstructor: FaceMeshReconstructorInterface,
         storage: HistoryRepository,
         output_dir: str | Path,
+        settings: ReconstructionSettings | None = None,
     ) -> None:
         self._backend = backend
         self._mesh_reconstructor = mesh_reconstructor
         self._storage = storage
         self._output_dir = Path(output_dir)
+        self._settings = settings if settings is not None else ReconstructionSettings()
         # Рабочие кадры временные. История сохраняет собственные миниатюры.
         self._crop_dir: TemporaryDirectory | None = None
         self._crop_sources: dict[str, Path] = {}
@@ -147,7 +145,7 @@ class LocalGenerationApi:
             if cancel_event.is_set():
                 return self._cancelled_result()
 
-            config = _reconstruction_config(request.parameters)
+            config = self._settings.build_config(request.parameters)
             reconstruction = self._backend.reconstruct(
                 photo_path,
                 config,
@@ -269,62 +267,3 @@ def _photo_path(source: str) -> Path:
     if not path.is_file():
         raise FileNotFoundError(f"Photo not found: {path}")
     return path
-
-
-def _reconstruction_config(
-    parameters: Sequence[GenerationParameterDto],
-) -> ReconstructionConfig:
-    values: dict[str, SettingValue] = {}
-    for parameter in parameters:
-        if parameter.key in values:
-            raise ValueError(
-                f"Duplicate reconstruction parameter: {parameter.key}"
-            )
-        values[parameter.key] = parameter.value
-
-    defaults = ReconstructionConfig()
-
-    def number(key: str, default: float) -> float:
-        value = values.get(key, default)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"Reconstruction parameter {key} must be numeric.")
-        numeric_value = float(value)
-        if not isfinite(numeric_value):
-            raise ValueError(f"Reconstruction parameter {key} must be finite.")
-        return numeric_value
-
-    def optional_number(
-        key: str,
-        default: float | None,
-    ) -> float | None:
-        if key not in values:
-            return default
-        return number(key, 0.0)
-
-    focal_length = number("focal_length_px", 0.0)
-    if focal_length is not None and focal_length < 0:
-        raise ValueError("focal_length_px must be >= 0.")
-
-    mesh_stride = number("mesh_stride", float(defaults.mesh_stride))
-    min_face_pixels = number(
-        "min_face_pixels",
-        float(defaults.min_face_pixels),
-    )
-    return ReconstructionConfig(
-        mesh_stride=int(round(mesh_stride)),
-        max_depth_jump=optional_number(
-            "max_depth_jump",
-            defaults.max_depth_jump,
-        ),
-        focal_length_px=(
-            focal_length
-            if focal_length > 0
-            else None
-        ),
-        hfov_deg=number("hfov_deg", defaults.hfov_deg),
-        depth_range=number("depth_range", defaults.depth_range),
-        min_face_pixels=int(round(min_face_pixels)),
-        brightness=number("brightness", defaults.brightness),
-        contrast=number("contrast", defaults.contrast),
-        gamma=number("gamma", defaults.gamma),
-    )

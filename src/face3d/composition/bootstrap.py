@@ -10,7 +10,9 @@ from face3d.application.dto.history_dto import (
 )
 
 from face3d.application.services.history_service import HistoryService
+from face3d.application.services.local_settings_api import LocalSettingsApi
 from face3d.composition.container import Container
+from face3d.config.reconstruction_settings import ReconstructionSettings
 from face3d.infrastructure.persistence.repositories.sqlite_history_repository import (
     SQLiteHistoryRepository,
 )
@@ -175,7 +177,7 @@ def build_mock_container(
             delay=generation_delay,
         ),
 
-        settings_api=MockSettingsApi(),
+        settings_api=MockSettingsApi(ReconstructionSettings().defaults),
 
         history_api=MockHistoryApi(
             storage=record_storage,
@@ -209,6 +211,7 @@ def build_local_container() -> Container:
     )
     data_dir = _application_data_dir()
     storage = SQLiteHistoryRepository(data_dir)
+    settings = ReconstructionSettings()
 
     return Container(
         generation_api=LocalGenerationApi(
@@ -216,8 +219,9 @@ def build_local_container() -> Container:
             mesh_reconstructor=mesh_reconstructor,
             storage=storage,
             output_dir=data_dir / "output",
+            settings=settings,
         ),
-        settings_api=MockSettingsApi(),
+        settings_api=LocalSettingsApi(settings.defaults),
         history_api=HistoryService(storage),
         preview_api=LocalPreviewApi(),
         export_api=LocalExportApi(),

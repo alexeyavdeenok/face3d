@@ -16,19 +16,6 @@ from face3d.application.dto.generation_dto import (
 )
 
 
-SLIDER_STEPS = {
-    "mesh_stride": 1.0,
-    "max_depth_jump": 0.01,
-    "focal_length_px": 10.0,
-    "hfov_deg": 1.0,
-    "depth_range": 0.05,
-    "min_face_pixels": 10.0,
-    "brightness": 0.05,
-    "contrast": 0.1,
-    "gamma": 0.05,
-}
-
-
 # ==========================================
 # DTO -> QML
 # ==========================================
@@ -73,7 +60,7 @@ def setting_to_qml(
 
             "sliderTo": setting.maximum,
 
-            "sliderStep": SLIDER_STEPS.get(setting.key, 0.0),
+            "sliderStep": setting.step,
         }
 
     # ----------------------------------------

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
@@ -23,13 +22,8 @@ from face3d.application.dto.history_dto import (
     HistorySort,
 )
 
-from face3d.application.dto.settings_dto import (
-    SettingDto,
-    SettingValue,
-    SwitchSettingDto,
-    SliderSettingDto,
-    ComboSettingDto,
-)
+from face3d.application.dto.settings_dto import SettingDto
+from face3d.application.services.local_settings_api import LocalSettingsApi
 
 from face3d.application.dto.export_dto import (
     ExportResultDto,
@@ -283,180 +277,11 @@ class MockHistoryApi:
 # ==========================================
 
 
-class MockSettingsApi:
-    """Тестовая реализация настроек реконструкции."""
+class MockSettingsApi(LocalSettingsApi):
+    """Тестовая панель с параметрами, переданными при сборке приложения."""
 
-    def __init__(self) -> None:
-
-        self._defaults: tuple[SettingDto, ...] = (
-            SliderSettingDto(
-                key="mesh_stride",
-                title="Шаг сетки",
-                value=2.0,
-                minimum=1.0,
-                maximum=8.0,
-            ),
-            SliderSettingDto(
-                key="max_depth_jump",
-                title="Максимальный перепад глубины",
-                value=0.1,
-                minimum=0.0,
-                maximum=0.2,
-            ),
-            SliderSettingDto(
-                key="focal_length_px",
-                title="Фокусное расстояние (0 — авто)",
-                value=0.0,
-                minimum=0.0,
-                maximum=1000.0,
-            ),
-            SliderSettingDto(
-                key="hfov_deg",
-                title="Угол обзора камеры, °",
-                value=70.0,
-                minimum=30.0,
-                maximum=120.0,
-            ),
-            SliderSettingDto(
-                key="depth_range",
-                title="Диапазон глубины",
-                value=0.6,
-                minimum=0.1,
-                maximum=1.5,
-            ),
-            SliderSettingDto(
-                key="min_face_pixels",
-                title="Минимальная площадь маски",
-                value=100.0,
-                minimum=10.0,
-                maximum=1000.0,
-            ),
-            SliderSettingDto(
-                key="brightness",
-                title="Яркость вершин",
-                value=0.4,
-                minimum=0.1,
-                maximum=1.0,
-            ),
-            SliderSettingDto(
-                key="contrast",
-                title="Контраст вершин",
-                value=1.3,
-                minimum=0.5,
-                maximum=2.5,
-            ),
-            SliderSettingDto(
-                key="gamma",
-                title="Гамма вершин",
-                value=1.1,
-                minimum=0.5,
-                maximum=2.0,
-            ),
-        )
-
-        self._items: list[SettingDto] = list(
-            self._defaults
-        )
-
-    def get_settings(self) -> list[SettingDto]:
-        return list(self._items)
-
-    def update_setting(
-        self,
-        key: str,
-        value: SettingValue,
-    ) -> list[SettingDto]:
-
-        for index, item in enumerate(self._items):
-            if item.key != key:
-                continue
-
-            updated = self._update_item(
-                item,
-                value,
-            )
-
-            self._items[index] = updated
-
-            return self.get_settings()
-
-        raise KeyError(key)
-
-    @staticmethod
-    def _update_item(
-        item: SettingDto,
-        value: SettingValue,
-    ) -> SettingDto:
-
-        if isinstance(item, SwitchSettingDto):
-            if not isinstance(value, bool):
-                raise ValueError(
-                    "Expected boolean value"
-                )
-
-            return replace(
-                item,
-                value=value,
-            )
-
-        if isinstance(item, SliderSettingDto):
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-            ):
-                raise ValueError(
-                    "Expected numeric value"
-                )
-
-            numeric_value = float(value)
-
-            if not isfinite(numeric_value):
-                raise ValueError(
-                    "Slider value must be finite"
-                )
-
-            normalized = max(
-                item.minimum,
-                min(
-                    item.maximum,
-                    numeric_value,
-                ),
-            )
-
-            return replace(
-                item,
-                value=normalized,
-            )
-
-        if isinstance(item, ComboSettingDto):
-            if not isinstance(value, str):
-                raise ValueError(
-                    "Expected stable option value"
-                )
-
-            available_values = {
-                option.value
-                for option in item.options
-            }
-
-            if value not in available_values:
-                raise ValueError(
-                    f"Invalid option value: {value}"
-                )
-
-            return replace(
-                item,
-                value=value,
-            )
-
-        raise TypeError(
-            f"Unsupported setting type: {type(item).__name__}"
-        )
-
-    def reset_settings(self) -> list[SettingDto]:
-        self._items = list(self._defaults)
-
-        return self.get_settings()
+    def __init__(self, defaults: tuple[SettingDto, ...] = ()) -> None:
+        super().__init__(defaults)
 
 
 # ==========================================

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from math import isfinite
 from typing import TypeAlias
 
 
@@ -19,8 +20,19 @@ class SliderSettingDto:
     value: float
     minimum: float
     maximum: float
+    step: float = 0.0
 
     def __post_init__(self) -> None:
+        for number in (self.value, self.minimum, self.maximum, self.step):
+            if (
+                isinstance(number, bool)
+                or not isinstance(number, (int, float))
+                or not isfinite(number)
+            ):
+                raise ValueError(f"{self.key}: ожидается конечное число.")
+        if self.step < 0:
+            raise ValueError(f"{self.key}: шаг не может быть отрицательным.")
+
         if self.minimum > self.maximum:
             raise ValueError(
                 "Minimum cannot exceed maximum"

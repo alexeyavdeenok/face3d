@@ -166,7 +166,8 @@ Item {
             }
 
             Text {
-                text: Number(root.sliderValue).toFixed(2)
+                // Пока ползунок движется, в модели ещё хранится прежнее значение.
+                text: sliderControl.value.toFixed(sliderControl.decimalPlaces)
                 color: Styles.Colors.primary
                 font.pixelSize: 13
             }
@@ -182,6 +183,11 @@ Item {
             value: root.sliderValue
             padding: 0
             live: true
+
+            readonly property int decimalPlaces: stepSize > 0
+                && Number.isInteger(stepSize)
+                && Number.isInteger(from)
+                && Number.isInteger(to) ? 0 : 2
 
             background: Rectangle {
                 x: 0
