@@ -9,7 +9,11 @@ from face3d.application.dto.history_dto import (
     HistoryRecordDto,
 )
 
+from face3d.application.services.history_service import HistoryService
 from face3d.composition.container import Container
+from face3d.infrastructure.persistence.repositories.sqlite_history_repository import (
+    SQLiteHistoryRepository,
+)
 
 from face3d.ui.mocks.record_storage import (
     MockRecordStorage,
@@ -203,17 +207,18 @@ def build_local_container() -> Container:
         depth_model=depth_model,
         mesh_reconstructor=mesh_reconstructor,
     )
-    storage = MockRecordStorage()
+    data_dir = _application_data_dir()
+    storage = SQLiteHistoryRepository(data_dir)
 
     return Container(
         generation_api=LocalGenerationApi(
             backend=backend,
             mesh_reconstructor=mesh_reconstructor,
             storage=storage,
-            output_dir=_application_data_dir() / "output",
+            output_dir=data_dir / "output",
         ),
         settings_api=MockSettingsApi(),
-        history_api=MockHistoryApi(storage=storage),
+        history_api=HistoryService(storage),
         preview_api=LocalPreviewApi(),
         export_api=LocalExportApi(),
         ui_state_api=MockUiStateApi(),

@@ -25,7 +25,7 @@ class MockRecordStorage:
                 for key in self._records
                 if key.isdigit()
             ),
-            default=105,
+            default=0,
         )
 
     def next_id(self) -> str:

@@ -5,11 +5,11 @@ import os
 import threading
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from io import BytesIO
 from math import isfinite
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import monotonic
-from typing import Protocol
 from urllib.parse import unquote, urlsplit
 
 from PIL import Image, ImageOps
@@ -20,24 +20,18 @@ from face3d.application.dto.generation_dto import (
     GenerationRequestDto,
     GenerationResultDto,
 )
-from face3d.application.dto.history_dto import HistoryRecordDto
+from face3d.application.services.history_service import HistoryRepository
 from face3d.domain.contracts import (
     FaceMeshReconstructorInterface,
     FaceReconstructionInterface,
 )
 from face3d.domain.enums import JobStatus
-from face3d.domain.errors import CancelledError, Face3DError
+from face3d.domain.errors import CancelledError, Face3DError, PersistenceError
 from face3d.domain.models import ReconstructionConfig
 from face3d.application.dto.settings_dto import SettingValue
 
 
 _logger = logging.getLogger(__name__)
-
-
-class _RecordStorage(Protocol):
-    def next_id(self) -> str: ...
-
-    def add(self, record: HistoryRecordDto) -> None: ...
 
 
 class LocalGenerationApi:
@@ -47,14 +41,14 @@ class LocalGenerationApi:
         self,
         backend: FaceReconstructionInterface,
         mesh_reconstructor: FaceMeshReconstructorInterface,
-        storage: _RecordStorage,
+        storage: HistoryRepository,
         output_dir: str | Path,
     ) -> None:
         self._backend = backend
         self._mesh_reconstructor = mesh_reconstructor
         self._storage = storage
         self._output_dir = Path(output_dir)
-        # История живёт до закрытия приложения и ссылается на эти же снимки.
+        # Рабочие кадры временные. История сохраняет собственные миниатюры.
         self._crop_dir: TemporaryDirectory | None = None
         self._crop_sources: dict[str, Path] = {}
 
@@ -138,23 +132,18 @@ class LocalGenerationApi:
         if cancel_event.is_set():
             return self._cancelled_result()
 
-        record_id = self._storage.next_id()
         if len(request.photo_urls) != 1:
-            message = (
-                "Для локальной реконструкции требуется ровно одна фотография."
-            )
             return self._save_failed(
-                record_id,
                 created_at,
                 started,
-                message,
+                "Для локальной реконструкции требуется ровно одна фотография.",
                 "INVALID_PHOTO_COUNT",
             )
 
-        obj_path: Path | None = None
-        ply_path: Path | None = None
+        preview = None
         try:
             photo_path = _photo_path(request.photo_urls[0])
+            preview = _history_preview(photo_path)
             if cancel_event.is_set():
                 return self._cancelled_result()
 
@@ -167,87 +156,74 @@ class LocalGenerationApi:
             if cancel_event.is_set():
                 return self._cancelled_result()
 
+            # Отменённая генерация не создаёт запись и не расходует ID.
             self._output_dir.mkdir(parents=True, exist_ok=True)
-            base_name = self._crop_sources.get(request.photo_urls[0], photo_path).stem
-            obj_path = self._output_dir / f"{base_name}_{record_id}_face.obj"
-            ply_path = self._output_dir / f"{base_name}_{record_id}_face.ply"
-            self._mesh_reconstructor.export_mesh(
-                reconstruction.mesh,
-                obj_path,
-            )
-            self._mesh_reconstructor.export_mesh(
-                reconstruction.mesh,
-                ply_path,
-            )
-            if cancel_event.is_set():
-                _remove_outputs(obj_path, ply_path)
-                return self._cancelled_result()
+            with TemporaryDirectory(
+                dir=self._output_dir, prefix="job-", ignore_cleanup_errors=True
+            ) as work:
+                obj_path = Path(work) / "face.obj"
+                for suffix in (".obj", ".ply"):
+                    self._mesh_reconstructor.export_mesh(
+                        reconstruction.mesh, obj_path.with_suffix(suffix)
+                    )
+                    if cancel_event.is_set():
+                        return self._cancelled_result()
 
+                record = self._storage.add(
+                    created_at=created_at,
+                    status=JobStatus.DONE,
+                    duration_seconds=monotonic() - started,
+                    info_text="Реконструкция завершена. Созданы модели OBJ и PLY.",
+                    preview_jpeg=preview,
+                    model_path=obj_path,
+                )
         except CancelledError:
             return self._cancelled_result()
-        except (
-            Face3DError,
-            OSError,
-            RuntimeError,
-            ValueError,
-        ) as exc:
-            _remove_outputs_if_present(
-                obj_path,
-                ply_path,
-            )
+        except PersistenceError:
+            # При сбое хранилища повторная запись в то же хранилище не нужна.
+            raise
+        except (Face3DError, OSError, RuntimeError, ValueError) as exc:
+            if cancel_event.is_set():
+                return self._cancelled_result()
             _logger.exception("Local face reconstruction failed.")
             return self._save_failed(
-                record_id,
                 created_at,
                 started,
                 str(exc) or type(exc).__name__,
                 "GENERATION_FAILED",
+                preview,
             )
 
-        result = GenerationResultDto(
-            status=JobStatus.DONE,
-            record_id=record_id,
-            info_text="Реконструкция завершена. Созданы модели OBJ и PLY.",
-            preview_url=request.photo_urls[0],
-            model_path=str(obj_path),
+        return GenerationResultDto(
+            status=record.status,
+            record_id=record.id,
+            info_text=record.info_text,
+            preview_url=record.preview_url,
+            model_path=record.model_path,
         )
-        self._storage.add(
-            HistoryRecordDto(
-                id=record_id,
-                created_at=created_at,
-                status=result.status,
-                duration_seconds=monotonic() - started,
-                preview_url=result.preview_url,
-                model_path=result.model_path,
-                info_text=result.info_text,
-            )
-        )
-        return result
 
     def _save_failed(
         self,
-        record_id: str,
         created_at: datetime,
         started: float,
         message: str,
         error_code: str,
+        preview: bytes | None = None,
     ) -> GenerationResultDto:
-        result = GenerationResultDto(
+        record = self._storage.add(
+            created_at=created_at,
             status=JobStatus.FAILED,
-            record_id=record_id,
+            duration_seconds=monotonic() - started,
             info_text=message,
+            preview_jpeg=preview,
+        )
+        return GenerationResultDto(
+            status=record.status,
+            record_id=record.id,
+            info_text=record.info_text,
+            preview_url=record.preview_url,
             error_code=error_code,
         )
-        self._storage.add(
-            HistoryRecordDto(
-                id=record_id,
-                created_at=created_at,
-                status=result.status,
-                duration_seconds=monotonic() - started,
-                info_text=result.info_text,
-            )
-        )
-        return result
 
     @staticmethod
     def _cancelled_result() -> GenerationResultDto:
@@ -255,6 +231,22 @@ class LocalGenerationApi:
             status=JobStatus.CANCELLED,
             info_text="Реконструкция отменена.",
         )
+
+
+def _history_preview(path: Path) -> bytes | None:
+    """Уменьшенная копия реально выбранного кадра без EXIF и исходного пути."""
+    try:
+        with Image.open(path) as image:
+            image.thumbnail((768, 768), Image.Resampling.LANCZOS)
+            thumbnail = ImageOps.exif_transpose(image).convert("RGB")
+            thumbnail.info.clear()
+            buffer = BytesIO()
+            thumbnail.save(buffer, format="JPEG", quality=88)
+            return buffer.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        # Повреждённое фото не должно мешать сохранению сообщения об ошибке.
+        _logger.warning("Не удалось создать миниатюру для истории.")
+        return None
 
 
 def _photo_path(source: str) -> Path:
@@ -336,22 +328,3 @@ def _reconstruction_config(
         contrast=number("contrast", defaults.contrast),
         gamma=number("gamma", defaults.gamma),
     )
-
-
-def _remove_outputs(
-    *paths: Path,
-) -> None:
-    for path in paths:
-        path.unlink(missing_ok=True)
-
-
-def _remove_outputs_if_present(
-    *paths: Path | None,
-) -> None:
-    for path in paths:
-        if path is None:
-            continue
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            _logger.warning("Could not remove incomplete model file %s.", path)
