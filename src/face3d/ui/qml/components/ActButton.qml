@@ -88,85 +88,63 @@ Button {
         }
     }
 
-    contentItem: RowLayout {
-        id: contentRow
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
 
-        spacing: root.iconSpacing
+        // Центрируем иконку и подпись вместе. При нехватке места сокращаем подпись.
+        RowLayout {
+            id: contentRow
 
-        // Иконка слева
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width)
 
-        Item {
-            visible: !root.iconOnRight && root.hasIcon
+            spacing: root.iconSpacing
+            layoutDirection: root.iconOnRight ? Qt.RightToLeft : Qt.LeftToRight
 
-            Layout.preferredWidth: root.iconSize
-            Layout.preferredHeight: root.iconSize
-            Layout.alignment: Qt.AlignVCenter
+            Item {
+                visible: root.hasIcon
 
-            Icon {
-                anchors.fill: parent
+                Layout.minimumWidth: root.iconSize
+                Layout.preferredWidth: root.iconSize
+                Layout.preferredHeight: root.iconSize
+                Layout.alignment: Qt.AlignVCenter
 
-                source: root.resolvedIconSource
-                size: root.iconSize
-                color: root.iconColor
+                Icon {
+                    anchors.fill: parent
 
-                visible: root.hasImageIcon
+                    source: root.resolvedIconSource
+                    size: root.iconSize
+                    color: root.iconColor
+
+                    visible: root.hasImageIcon
+                }
+
+                Text {
+                    anchors.centerIn: parent
+
+                    text: root.iconText
+                    color: root.foregroundColor
+                    font.pixelSize: root.iconSize
+
+                    visible: !root.hasImageIcon && root.iconText.length > 0
+                }
             }
 
             Text {
-                anchors.centerIn: parent
+                visible: root.text.length > 0
 
-                text: root.iconText
+                text: root.text
                 color: root.foregroundColor
-                font.pixelSize: root.iconSize
+                font: root.font
 
-                visible: !root.hasImageIcon
-                         && root.iconText.length > 0
-            }
-        }
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.alignment: Qt.AlignVCenter
 
-        // Текст кнопки
-
-        Text {
-            text: root.text
-            color: root.foregroundColor
-            font: root.font
-
-            Layout.fillWidth: true
-
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-
-            elide: Text.ElideRight
-        }
-
-        // Иконка справа
-
-        Item {
-            visible: root.iconOnRight && root.hasIcon
-
-            Layout.preferredWidth: root.iconSize
-            Layout.preferredHeight: root.iconSize
-            Layout.alignment: Qt.AlignVCenter
-
-            Icon {
-                anchors.fill: parent
-
-                source: root.resolvedIconSource
-                size: root.iconSize
-                color: root.iconColor
-
-                visible: root.hasImageIcon
-            }
-
-            Text {
-                anchors.centerIn: parent
-
-                text: root.iconText
-                color: root.foregroundColor
-                font.pixelSize: root.iconSize
-
-                visible: !root.hasImageIcon
-                         && root.iconText.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
             }
         }
     }
