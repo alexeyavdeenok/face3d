@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 
 import "../components"
-import "../styles" as Styles
 
 Item {
     id: root
@@ -100,10 +99,8 @@ Item {
         anchors.fill: parent
         anchors.margins: root.contentMargin
 
-        // Блокируем основной интерфейс,
-        // пока открыт просмотр фотографии.
-
-        enabled: !root.isLightboxOpen
+        // Просмотр фото и генерация блокируют все действия на заднем плане.
+        enabled: !root.isLightboxOpen && !root.isRunning
 
         spacing: 20
 
@@ -184,9 +181,6 @@ Item {
                         140
                         + (root.hasPhotos
                             ? photosScroll.sectionHeight + spacing
-                            : 0)
-                        + (root.isRunning
-                            ? 76 + spacing
                             : 0)
                         + (root.hasResult
                             ? resultCard.implicitHeight + spacing
@@ -311,50 +305,6 @@ Item {
                     }
 
                     // ==========================
-                    // Процесс генерации
-                    // ==========================
-
-                    Rectangle {
-                        visible: root.isRunning
-
-                        Layout.fillWidth: true
-                        Layout.minimumHeight: 76
-                        Layout.preferredHeight: 76
-                        Layout.maximumHeight: 76
-                        Layout.fillHeight: false
-
-                        radius: 16
-
-                        color: "#EEF0FF"
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 16
-
-                            spacing: 14
-
-                            BusyIndicator {
-                                running: root.isRunning
-
-                                Layout.preferredWidth: 40
-                                Layout.preferredHeight: 40
-                            }
-
-                            Label {
-                                Layout.fillWidth: true
-
-                                text: "Выполняется реконструкция 3D-модели..."
-
-                                color: Styles.Colors.primary
-
-                                font.pixelSize: 15
-
-                                wrapMode: Text.WordWrap
-                            }
-                        }
-                    }
-
-                    // ==========================
                     // Результат генерации
                     // ==========================
 
@@ -458,22 +408,16 @@ Item {
                     }
                 }
 
-                // Генерация / повтор / отмена
+                // Генерация / повтор
 
                 ActButton {
-                    text: root.isRunning
-                        ? "Отменить"
-                        : root.hasError
-                            ? "Попробовать снова"
-                            : "Сгенерировать"
+                    text: root.hasError
+                        ? "Попробовать снова"
+                        : "Сгенерировать"
 
                     variant: "primary"
 
-                    iconName: root.isRunning
-                        ? "x"
-                        : root.hasError
-                            ? "rotate"
-                            : "play"
+                    iconName: root.hasError ? "rotate" : "play"
 
                     iconSize: 24
                     iconOnRight: true
@@ -488,15 +432,10 @@ Item {
 
                     Layout.preferredHeight: 56
 
-                    enabled: root.isRunning
-                             || root.hasError
-                             || root.screenState.canGenerate
+                    enabled: root.hasError || root.screenState.canGenerate
 
                     onClicked: {
-                        if (root.isRunning) {
-                            root.generationAdapter.cancelGeneration()
-
-                        } else if (root.hasError) {
+                        if (root.hasError) {
                             root.generationAdapter.retryGeneration()
 
                         } else {
@@ -548,5 +487,17 @@ Item {
         onDeleteRequested: function(targetUrl) {
             root.generationAdapter.removeSelectedPhoto()
         }
+    }
+
+    // Во время расчёта отмена доступна только поверх затемнения.
+    GenerationOverlay {
+        anchors.fill: parent
+        z: 110
+
+        visible: root.isRunning
+        progress: root.screenState.progress ?? -1
+        stage: root.screenState.progressStage ?? ""
+
+        onCancelRequested: root.generationAdapter.cancelGeneration()
     }
 }

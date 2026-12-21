@@ -12,3 +12,4 @@ HistoryPreviewPanel 1.0 HistoryPreviewPanel.qml
 PhotoActionToolbar 1.0 PhotoActionToolbar.qml
 PhotoLightboxOverlay 1.0 PhotoLightboxOverlay.qml
 Icon 1.0 Icon.qml
+GenerationOverlay 1.0 GenerationOverlay.qml
